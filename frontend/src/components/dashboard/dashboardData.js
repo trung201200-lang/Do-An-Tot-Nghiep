@@ -1,3 +1,4 @@
+import {compareWorkTickets,needsRework} from '../tickets/ticketOrder';
 export const ticketStatuses = { NEW: 'Mới', RECEIVED: 'Đã tiếp nhận', IN_PROGRESS: 'Đang xử lý', RESOLVED: 'Đã giải quyết', CLOSED: 'Đã đóng' };
 export const knowledgeStatuses = { DRAFT: 'Bản nháp', PUBLISHED: 'Đã xuất bản', ARCHIVED: 'Đã lưu trữ' };
 export const accountRoles = { EMPLOYEE: 'Nhân viên', IT: 'Nhân viên IT', ADMIN: 'Quản trị viên' };
@@ -16,7 +17,7 @@ function list(data, key, valid) {
 export function readTickets(data, user) {
   return list(data, 'tickets', row => typeof row.code === 'string' && typeof row.title === 'string' && belongs(ticketStatuses, row.status) && id(row.created_by) && (row.assigned_to === null || id(row.assigned_to)))
     .filter(row => user.role !== 'EMPLOYEE' || row.created_by === user.id)
-    .map(({ id, code, title, status, assigned_to, assignee_name, created_at }) => ({ id, code, title, status, assigned_to, assignee_name: typeof assignee_name === 'string' ? assignee_name : null, created_at }));
+    .map(({ id, code, title, status, assigned_to, assignee_name, created_at, needs_rework, rework_requested_at }) => ({ id, code, title, status, assigned_to, assignee_name: typeof assignee_name === 'string' ? assignee_name : null, created_at, needs_rework, rework_requested_at }));
 }
 export function readKnowledge(data, user) {
   return list(data, 'articles', row => belongs(knowledgeStatuses, row.status))
@@ -39,6 +40,7 @@ export function recentTickets(rows) {
   return rows.filter(row => timestamp(row.created_at) !== null).sort((a, b) => timestamp(b.created_at) - timestamp(a.created_at) || b.id - a.id).slice(0, 5);
 }
 export function workQueue(rows, userId) {
-  return rows.filter(row => row.status === 'NEW' || (row.assigned_to === userId && ['RECEIVED', 'IN_PROGRESS', 'RESOLVED'].includes(row.status)))
-    .sort((a, b) => (timestamp(b.created_at) ?? -Infinity) - (timestamp(a.created_at) ?? -Infinity) || b.id - a.id);
+  return rows.filter(row => (row.status === 'NEW'&&(row.assigned_to===null||row.assigned_to===userId)) || (row.assigned_to === userId && ['RECEIVED', 'IN_PROGRESS', 'RESOLVED'].includes(row.status)))
+    .sort(compareWorkTickets);
 }
+export function adminQueue(rows){return rows.filter(row=>timestamp(row.created_at)!==null||(needsRework(row)&&timestamp(row.rework_requested_at)!==null)).sort(compareWorkTickets).slice(0,5);}

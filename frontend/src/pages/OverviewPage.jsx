@@ -2,7 +2,7 @@ import React from 'react';
 import Icon from '../components/ui/Icon';
 import { Alert, Badge, Button, EmptyState, LoadingState } from '../components/ui';
 import useDashboardSource from '../components/dashboard/useDashboardSource';
-import { accountRoles, accountStatuses, counts, knowledgeStatuses, readAccounts, readKnowledge, readTickets, recentTickets, ticketStatuses, timestamp, workQueue } from '../components/dashboard/dashboardData';
+import { accountRoles, accountStatuses, counts, knowledgeStatuses, readAccounts, readKnowledge, readTickets, recentTickets, ticketStatuses, timestamp, workQueue, adminQueue } from '../components/dashboard/dashboardData';
 import '../styles/dashboard.css';
 
 function Source({ name, title, resource, children }) {
@@ -38,7 +38,7 @@ function TicketOverview({ rows, user, onNavigate }) {
     ['new', 'Chưa tiếp nhận', values.NEW, 'Ticket ở trạng thái Mới', 'clock'],
     ['in-progress', 'Đang xử lý', values.IN_PROGRESS, 'Trạng thái Đang xử lý', 'users'],
   ];
-  const queue = it ? workQueue(rows, user.id) : recentTickets(rows);
+  const queue = it ? workQueue(rows, user.id) : employee ? recentTickets(rows) : adminQueue(rows);
   const shown = it ? queue.slice(0, 6) : queue;
   const missingDates = !it ? rows.filter(row => timestamp(row.created_at) === null).length : 0;
   return <>
@@ -46,7 +46,7 @@ function TicketOverview({ rows, user, onNavigate }) {
     {!rows.length ? <EmptyState icon="ticket" title="Chưa có Ticket" description={employee ? 'Các yêu cầu của bạn sẽ xuất hiện tại đây sau khi được tạo.' : 'Chưa có Ticket trong danh sách được phép xem.'} /> : <div className="dashboard-ticket-grid">
       <section className="dashboard-statuses"><h3>Phân bố trạng thái</h3><p>{employee ? 'Ticket của bạn' : 'Toàn bộ Ticket được phép xem'}</p><Distribution rows={rows} labels={ticketStatuses} label="Số Ticket theo từng trạng thái" /></section>
       <section className="dashboard-recent"><div className="dashboard-subheading"><h3>{it ? 'Việc cần xử lý' : 'Ticket gần đây'}</h3><Badge>{shown.length}{it ? ` / ${queue.length}` : ' yêu cầu'}</Badge></div>
-        <p className="dashboard-explanation">{it ? 'Ticket mới và Ticket tôi phụ trách đã tiếp nhận, đang xử lý hoặc đã giải quyết nhưng chưa đóng. Hiển thị tối đa 6 yêu cầu.' : 'Tối đa 5 yêu cầu mới nhất theo ngày tạo.'}</p>
+        <p className="dashboard-explanation">{it ? 'Ticket mới có thể tiếp nhận và Ticket tôi phụ trách. Yêu cầu cần xử lý lại được xếp trước; tối đa 6 yêu cầu.' : employee ? 'Tối đa 5 yêu cầu mới nhất theo ngày tạo.' : 'Ưu tiên yêu cầu cần xử lý lại, sau đó theo ngày tạo. Hiển thị tối đa 5 yêu cầu.'}</p>
         {missingDates > 0 && <p className="dashboard-explanation">{missingDates} Ticket thiếu ngày tạo hợp lệ không nằm trong danh sách gần đây; vẫn được tính trong thống kê.</p>}
         {shown.length ? <ul className="dashboard-ticket-list">{shown.map(ticket => <li key={ticket.id} data-ticket-id={ticket.id}>
           <div className="dashboard-ticket-top"><strong>{ticket.code}</strong><Badge tone={`dash-${ticket.status}`}>{ticketStatuses[ticket.status]}</Badge></div>

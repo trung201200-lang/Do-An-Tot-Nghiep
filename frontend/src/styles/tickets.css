@@ -34,6 +34,19 @@
 .ticket-detail__main, .ticket-detail__aside { min-width: 0; display: grid; gap: var(--space-5); }
 .ticket-panel { padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); min-width: 0; }
 .ticket-panel h4 { font-size: 16px; margin: 0 0 var(--space-4); }
+.ticket-feedback p { overflow-wrap: anywhere; }
+.ticket-feedback .actions { margin-top: var(--space-4); }
+.ticket-feedback .actions > button { flex: 1 1 160px; }
+.ticket-feedback textarea { width: 100%; box-sizing: border-box; }
+.ticket-administration form + form { margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid var(--border); }
+.ticket-administration form > button { margin-top: var(--space-3); width: 100%; }
+.ticket-administration textarea, .ticket-administration select { width: 100%; box-sizing: border-box; }
+.ticket-solutions ol { list-style: none; margin: 0; padding: 0; }
+.ticket-solutions li + li { border-top: 1px solid var(--border); margin-top: var(--space-5); padding-top: var(--space-4); }
+.ticket-solutions h5 { margin: 0; font-size: var(--text-sm); }
+.ticket-solutions p { overflow-wrap: anywhere; }
+.ticket-solution-feedback { padding: var(--space-3); border-radius: var(--radius-sm); background: var(--canvas); }
+.ticket-page .ui-badge { white-space: normal; overflow-wrap: anywhere; }
 .ticket-panel > p:last-child { margin-bottom: 0; }
 .ticket-muted { color: var(--text-muted); font-size: var(--text-sm); }
 .ticket-page .ticket-metadata { margin: 0; }

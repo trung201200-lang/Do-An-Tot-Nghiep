@@ -12,7 +12,7 @@ const {buildOllamaPrompt}=require('./ollamaPrompt');
 const {createGenerationProvider,validateProvider}=require('./generationProvider');
 const {fallback,normalizeOutput}=require('./generationOutput');
 const {RagError,ensureNoSecrets}=require('./generationSafety');
-const {setDiagnosticStage,setDiagnosticProvider,markProviderCalled}=require('./ragDiagnostics');
+const {setDiagnosticStage,setDiagnosticProvider,markProviderCalled,logRagError}=require('./ragDiagnostics');
 function validateQuestion(question) {
   if(typeof question!=='string'||!question.trim()||Array.from(question).length>config.MAX_QUESTION_CHARACTERS)throw new RagError('INVALID_QUESTION',400,'Câu hỏi phải có từ 1 đến 1000 ký tự.');
   const result=normalizeText(question);ensureNoSecrets(result);return result;
@@ -41,17 +41,27 @@ async function answerQuestion({question,corpus,embedder,generate,providerName='g
   let normalized;
   try { normalized=normalizeOutput(generated.text,context); }
   catch(error) {
-    if(['GEMINI_INVALID_OUTPUT','GEMINI_INVALID_EVIDENCE'].includes(error.code)) {
-      if(providerName==='ollama') {
-        throw new RagError(error.code.replace('GEMINI_', 'OLLAMA_'), error.status,
-          'Không xác minh được nội dung hoặc căn cứ của câu trả lời Ollama.');
+    if(providerName==='ollama'&&error.code==='GEMINI_INVALID_EVIDENCE') {
+      const diagnostic=new RagError('OLLAMA_INVALID_EVIDENCE',error.status,'Không xác minh được căn cứ của phản hồi.');
+      diagnostic.validationReason=error.validationReason;logRagError(diagnostic);
+      Object.assign(trace,{validationCode:diagnostic.code,validationReason:error.validationReason});
+      // Discard the entire unverified answer. Continue source verification below.
+      normalized={response:{answered:false,
+        answer:'Chưa thể xác minh hướng dẫn từ Kho kiến thức cho câu hỏi này. Bạn có thể thử lại hoặc liên hệ bộ phận IT để được hỗ trợ.',
+        sources:[]},evidence:[],reason:'INVALID_EVIDENCE'};
+    } else {
+      if(['GEMINI_INVALID_OUTPUT','GEMINI_INVALID_EVIDENCE'].includes(error.code)) {
+        if(providerName==='ollama') {
+          throw new RagError(error.code.replace('GEMINI_', 'OLLAMA_'), error.status,
+            'Không xác minh được nội dung hoặc căn cứ của câu trả lời Ollama.');
+        }
+        ensureNoSecrets(generated.text);
+        timing.totalMs=performance.now()-started;
+        // Chỉ runner thực nghiệm đọc diagnostic; HTTP route chỉ trả code/message cố định.
+        error.experimentDiagnostic={...trace,rawGeneration:generated.text,usage:generated.usage,reason:error.code};
       }
-      ensureNoSecrets(generated.text);
-      timing.totalMs=performance.now()-started;
-      // Chỉ runner thực nghiệm đọc diagnostic; HTTP route chỉ trả code/message cố định.
-      error.experimentDiagnostic={...trace,rawGeneration:generated.text,usage:generated.usage,reason:error.code};
+      throw error;
     }
-    throw error;
   }
   setDiagnosticStage('source_verify_after');await verify(context);
   setDiagnosticStage('response_prepare');

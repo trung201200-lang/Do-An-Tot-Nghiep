@@ -2,18 +2,25 @@ const config=require('./generationConfig');
 const {normalizeText}=require('./text');
 const {RagError,ensureNoSecrets}=require('./generationSafety');
 const fallback=()=>({answered:false,answer:config.FALLBACK,sources:[]});
+function invalidEvidence(validationReason) {
+  const error=new RagError('GEMINI_INVALID_EVIDENCE',502,'Không xác minh được căn cứ của phản hồi.');
+  error.validationReason=validationReason;return error;
+}
 function normalizeOutput(raw,context) {
   ensureNoSecrets(raw);
   let output;
   try{output=JSON.parse(raw);}catch{throw new RagError('GEMINI_INVALID_OUTPUT',502,'Gemini trả dữ liệu không hợp lệ.');}
   if(!output||typeof output!=='object'||Array.isArray(output)||Object.keys(output).some(k=>!['answered','answer','evidence'].includes(k))||typeof output.answered!=='boolean'||typeof output.answer!=='string'||!output.answer.trim()||output.answer.length>8000||!Array.isArray(output.evidence)||output.evidence.length>8)throw new RagError('GEMINI_INVALID_OUTPUT',502,'Gemini trả dữ liệu không hợp lệ.');
   if(!output.answered)return {response:fallback(),evidence:[],reason:'INSUFFICIENT_CONTEXT'};
-  if(!output.evidence.length||/KB-\d+/i.test(output.answer))throw new RagError('GEMINI_INVALID_EVIDENCE',502,'Không xác minh được căn cứ của phản hồi.');
+  if(!output.evidence.length)throw invalidEvidence('MISSING_EVIDENCE');
+  if(/KB-\d+/i.test(output.answer))throw invalidEvidence('ANSWER_CONTAINS_KB_CODE');
   const selected=new Set();const evidence=[];
   for(const value of output.evidence){
-    if(typeof value!=='string'||value.trim().length<20)throw new RagError('GEMINI_INVALID_EVIDENCE',502,'Không xác minh được căn cứ của phản hồi.');
+    if(typeof value!=='string')throw invalidEvidence('EVIDENCE_NOT_STRING');
+    if(value.trim().length<20)throw invalidEvidence('EVIDENCE_TOO_SHORT');
     const quote=normalizeText(value);const matches=context.filter(source=>source.text.includes(quote));
-    if(quote.length<20||!matches.length)throw new RagError('GEMINI_INVALID_EVIDENCE',502,'Không xác minh được căn cứ của phản hồi.');
+    if(quote.length<20)throw invalidEvidence('EVIDENCE_TOO_SHORT');
+    if(!matches.length)throw invalidEvidence('EVIDENCE_NOT_IN_CONTEXT');
     // Kiểm tra TOÀN BỘ quote trước khi rút gọn; suffix bịa vẫn bị từ chối.
     // 500 giới hạn excerpt nội bộ, không làm mất câu trả lời có trích dẫn hợp lệ.
     let excerpt=quote.slice(0,500);

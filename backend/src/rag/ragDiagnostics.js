@@ -13,6 +13,8 @@ const stages = new Set([
 ]);
 const names = new Set(['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError',
   'URIError', 'EvalError', 'AggregateError', 'AbortError', 'TimeoutError', 'RagError']);
+const validationReasons = new Set(['MISSING_EVIDENCE', 'ANSWER_CONTAINS_KB_CODE',
+  'EVIDENCE_NOT_STRING', 'EVIDENCE_TOO_SHORT', 'EVIDENCE_NOT_IN_CONTEXT']);
 // Exact allowlist, not a regex: arbitrary SDK codes/names can contain user data.
 const codes = new Set([
   'INVALID_BODY', 'INVALID_QUESTION', 'QUESTION_TOO_LONG', 'RAG_BUSY', 'SENSITIVE_DATA',
@@ -63,6 +65,9 @@ function logRagError(error) {
       error: { name: safeField(read(error, 'name'), names), code: safeField(read(error, 'code'), codes) },
       cause: { code: safeField(read(read(error, 'cause'), 'code'), codes) },
       provider: state.provider, providerCalled: state.providerCalled,
+      ...(read(error, 'validationReason') == null ? {} : {
+        validationReason: safeField(read(error, 'validationReason'), validationReasons),
+      }),
     }));
   } catch {
     // Diagnostics (including a failing sink) must never change HTTP error handling.

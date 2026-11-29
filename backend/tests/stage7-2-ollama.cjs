@@ -93,7 +93,9 @@ async function main() {
     });
     const r = await service.ask('Wi-Fi?'); assert.equal(r.trace.provider, 'ollama'); assert.equal(r.trace.geminiCalled, false);
     assert.equal(r.response.answer, quote); assert.deepEqual(Object.keys(r.response).sort(), ['answer', 'answered', 'sources']);
-    mode = 'badEvidence'; await assert.rejects(service.ask('Wi-Fi?'), e => e.code === 'OLLAMA_INVALID_EVIDENCE');
+    mode = 'badEvidence'; const rejected = await service.ask('Wi-Fi?');
+    assert.equal(rejected.response.answered, false); assert.deepEqual(rejected.response.sources, []);
+    assert.equal(rejected.trace.validationCode, 'OLLAMA_INVALID_EVIDENCE');
     mode = 'error'; await assert.rejects(service.ask('Wi-Fi?'), e => e.code === 'OLLAMA_UNAVAILABLE');
     const before = calls; rejectQuery = true; assert.equal((await service.ask('Ngoài KB')).response.answered, false); assert.equal(calls, before);
     await service.dispose();

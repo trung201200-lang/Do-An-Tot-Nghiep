@@ -13,13 +13,17 @@ Keep the JSON concise. A nonempty answer is not evidence of support.`;
 function buildOllamaPrompt(question, context) {
   return { ...buildPrompt(question, context), systemInstruction: OLLAMA_INSTRUCTIONS };
 }
-// Bound local generation without changing the shared schema or trusting its output.
-const OLLAMA_RESPONSE_SCHEMA = {
-  ...RESPONSE_SCHEMA,
+// Separate complete branches express the dependency to Ollama's JSON grammar.
+// Preserve the original field order. Structural constraints never replace source validation.
+const branch = answered => ({
+  type: RESPONSE_SCHEMA.type,
   properties: {
-    ...RESPONSE_SCHEMA.properties,
+    answered: { type: 'boolean', const: answered },
     answer: { type: 'string', minLength: 1, maxLength: 1200 },
-    evidence: { type: 'array', maxItems: 3, items: { type: 'string', minLength: 20, maxLength: 500 } },
+    evidence: { type: 'array', minItems: answered ? 1 : 0, maxItems: answered ? 3 : 0,
+      items: { type: 'string', minLength: 20, maxLength: 500 } },
   },
-};
+  required: ['answered', 'answer', 'evidence'], additionalProperties: false,
+});
+const OLLAMA_RESPONSE_SCHEMA = { anyOf: [branch(true), branch(false)] };
 module.exports = { OLLAMA_INSTRUCTIONS, OLLAMA_RESPONSE_SCHEMA, buildOllamaPrompt };

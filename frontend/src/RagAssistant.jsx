@@ -82,7 +82,7 @@ export default function RagAssistant({ token, user, onUnauthorized, onCreateTick
       if (!active.current) return;
       if (!validResult(data)) { update({ status: 'error', error: 'Dịch vụ trả về dữ liệu chưa hợp lệ. Vui lòng thử lại sau.' }); return; }
       update({ status: data.answered ? 'answered' : 'fallback', result: data });
-      setAnnouncement(`Lượt ${id}: ${data.answered ? 'Đã nhận câu trả lời và nguồn tham khảo.' : 'Chưa đủ thông tin trong Kho kiến thức.'}`);
+      setAnnouncement(`Lượt ${id}: ${data.answered ? 'Đã nhận câu trả lời và nguồn tham khảo.' : 'Chưa thể đưa ra hướng dẫn có căn cứ.'}`);
     } catch (failure) {
       if (!active.current) return;
       if (failure.status === 401) onUnauthorized('Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.');

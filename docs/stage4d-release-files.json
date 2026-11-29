@@ -1,0 +1,164 @@
+{
+  "status": "PROPOSED_NOT_STAGED",
+  "branch": "feature/local-rag",
+  "baseHead": "ceeab37a1bf3d44f4060d7a55e7187193afcfa46",
+  "fileCount": 104,
+  "remote": "https://github.com/trung201200-lang/Do-An-Tot-Nghiep.git",
+  "proposedTag": "v1.0.0-rc.1",
+  "approvalRequired": [
+    "git add explicit paths",
+    "git commit",
+    "git push",
+    "git tag"
+  ],
+  "exclude": [
+    "backend/tools/demo-password-maintenance.cjs",
+    "docs/final-testing-report.md",
+    ".env and secrets",
+    "database/tk nv.sql",
+    "backend/.cache/",
+    "frontend/.cache/",
+    "node_modules/",
+    "dist/",
+    "logs",
+    "backup SQL",
+    "model files",
+    "browser profiles and authentication artifacts"
+  ],
+  "commits": [
+    {
+      "message": "feat(tickets): preserve solutions and add employee confirmation and rework",
+      "files": [
+        "backend/src/app.js",
+        "backend/src/controllers/ticketController.js",
+        "backend/src/middleware/errorMiddleware.js",
+        "backend/src/models/notificationModel.js",
+        "backend/src/models/ticketAssignmentModel.js",
+        "backend/src/models/ticketFeedbackModel.js",
+        "backend/src/models/ticketModel.js",
+        "backend/src/routes/notificationRoutes.js",
+        "backend/src/routes/ticketRoutes.js",
+        "backend/tests/ticket-feedback-stage2.cjs",
+        "backend/tests/ticket-integration-stage4a.cjs",
+        "backend/tests/ticket-operations-stage3.cjs",
+        "backend/tests/ticket-solutions-stage1.cjs",
+        "database/migrations/005_ticket_solutions.sql",
+        "database/migrations/006_ticket_feedback.sql",
+        "database/migrations/007_ticket_operations.sql",
+        "docs/ticket-feedback-stage2.md",
+        "docs/ticket-integration-stage4a.md",
+        "docs/ticket-operations-stage3.md",
+        "docs/ticket-solutions-stage1.md",
+        "frontend/scripts/ticket-feedback-ui-checks.mjs",
+        "frontend/scripts/ticket-integration-stage4a.mjs",
+        "frontend/scripts/ticket-operations-ui-checks.mjs",
+        "frontend/scripts/ticket-ui-checks.mjs",
+        "frontend/src/App.jsx",
+        "frontend/src/Tickets.jsx",
+        "frontend/src/api.js",
+        "frontend/src/components/dashboard/dashboardData.js",
+        "frontend/src/components/layout/AppShell.jsx",
+        "frontend/src/components/layout/Notifications.jsx",
+        "frontend/src/components/tickets/TicketAdministration.jsx",
+        "frontend/src/components/tickets/TicketFeedback.jsx",
+        "frontend/src/components/tickets/TicketSolutionHistory.jsx",
+        "frontend/src/components/tickets/TicketViews.jsx",
+        "frontend/src/components/tickets/ticketOrder.js",
+        "frontend/src/pages/OverviewPage.jsx",
+        "frontend/src/styles/notifications.css",
+        "frontend/src/styles/tickets.css"
+      ]
+    },
+    {
+      "message": "fix(rag): validate grounded Ollama answers and reuse pinned E5 cache",
+      "files": [
+        "backend/src/rag/embedding.js",
+        "backend/src/rag/generationOutput.js",
+        "backend/src/rag/generationService.js",
+        "backend/src/rag/ollamaPrompt.js",
+        "backend/src/rag/ragDiagnostics.js",
+        "backend/tests/rag-printer-evidence.cjs",
+        "backend/tests/rag-source-attribution.cjs",
+        "backend/tests/stage7-2-2-grounding.cjs",
+        "backend/tests/stage7-2-ollama.cjs",
+        "backend/tools/check-local-rag.cjs",
+        "backend/tools/check-local-retrieval.cjs",
+        "docs/rag-missing-evidence-schema-review.md",
+        "docs/rag-presentation-source-review.md",
+        "docs/rag-printer-evidence-review.md",
+        "frontend/scripts/answer-formatting.test.mjs",
+        "frontend/scripts/rag-ui-checks.mjs",
+        "frontend/src/RagAssistant.jsx",
+        "frontend/src/components/rag/RagViews.jsx",
+        "frontend/src/components/rag/answerFormatting.js",
+        "frontend/src/styles/rag.css"
+      ]
+    },
+    {
+      "message": "feat(ops): add guarded ticket backup and deployment tools",
+      "files": [
+        "backend/tests/ticket-deployment-stage4b11.cjs",
+        "backend/tests/ticket-deployment-unit.cjs",
+        "backend/tools/migrate-ticket-feedback.cjs",
+        "backend/tools/migrate-ticket-main.cjs",
+        "backend/tools/migrate-ticket-operations.cjs",
+        "backend/tools/migrate-ticket-solutions.cjs",
+        "backend/tools/ticket-deployment.cjs",
+        "backend/tools/ticket-release.cjs",
+        "backend/tools/ticket-schema-contract.json",
+        "backend/tools/ticket-stage1-database.cjs",
+        "docs/demo-account-audit.sql",
+        "docs/ticket-deployment-stage4b11.md",
+        "docs/ticket-workflow-release-inventory.json"
+      ]
+    },
+    {
+      "message": "chore(ci): add isolated acceptance checks and secure dependency updates",
+      "files": [
+        ".github/workflows/ci.yml",
+        ".gitignore",
+        "backend/package-lock.json",
+        "backend/package.json",
+        "backend/tests/acceptance-tools-unit.cjs",
+        "backend/tools/acceptance-server.cjs",
+        "backend/tools/prepare-ci-database.cjs",
+        "backend/tools/run-ci-integration.cjs",
+        "backend/tools/run-unit-tests.cjs",
+        "frontend/e2e/acceptance.spec.mjs",
+        "frontend/e2e/environment.spec.mjs",
+        "frontend/e2e/global-setup.mjs",
+        "frontend/e2e/global-teardown.mjs",
+        "frontend/e2e/login.spec.mjs",
+        "frontend/e2e/rag-live.spec.mjs",
+        "frontend/e2e/safe-reporter.mjs",
+        "frontend/e2e/support.mjs",
+        "frontend/e2e/website-health.spec.mjs",
+        "frontend/package-lock.json",
+        "frontend/package.json",
+        "frontend/playwright.config.mjs",
+        "frontend/scripts/check-ui1.mjs",
+        "frontend/scripts/stage4d-main-checks.mjs",
+        "frontend/scripts/stage4d-manual.mjs",
+        "frontend/scripts/stage4d-session-live.mjs",
+        "frontend/scripts/stage4d-session.mjs",
+        "frontend/scripts/stage4d-session.test.mjs",
+        "frontend/vite.test.config.mjs"
+      ]
+    },
+    {
+      "message": "style(ui): balance login layout across desktop and mobile",
+      "files": [
+        "frontend/src/pages/LoginPage.jsx",
+        "frontend/src/styles/layout.css"
+      ]
+    },
+    {
+      "message": "docs: finalize main acceptance and graduation demo guide",
+      "files": [
+        "README.md",
+        "docs/release-acceptance-summary.md",
+        "docs/stage4d-release-files.json"
+      ]
+    }
+  ]
+}

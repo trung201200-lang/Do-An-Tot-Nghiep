@@ -7,6 +7,8 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createTicketFixture, runTicketChecks } from './ticket-ui-checks.mjs';
+import { runFeedbackChecks } from './ticket-feedback-ui-checks.mjs';
+import { createOperationsFixture, runOperationsChecks } from './ticket-operations-ui-checks.mjs';
 import { createKnowledgeFixture, runKnowledgeChecks } from './knowledge-ui-checks.mjs';
 import { createRagFixture, runRagChecks } from './rag-ui-checks.mjs';
 import { createDashboardFixture, runDashboardChecks } from './dashboard-ui-checks.mjs';
@@ -15,12 +17,14 @@ import { createAuditFixture, runAuditChecks } from './audit-ui-checks.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ticketMode = process.argv.includes('--tickets');
+const feedbackMode = process.argv.includes('--ticket-feedback');
+const operationsMode = process.argv.includes('--ticket-operations');
 const knowledgeMode = process.argv.includes('--knowledge');
 const ragUiMode = process.argv.includes('--rag');
 const dashboardMode = process.argv.includes('--dashboard');
 const usersMode = process.argv.includes('--users');
 const auditMode = process.argv.includes('--audit');
-const suite = auditMode ? 'UI7' : usersMode ? 'UI6' : dashboardMode ? 'UI5' : ragUiMode ? 'UI4' : knowledgeMode ? 'UI3' : ticketMode ? 'UI2' : 'UI1';
+const suite = operationsMode ? 'TicketOperations' : feedbackMode ? 'TicketFeedback' : auditMode ? 'UI7' : usersMode ? 'UI6' : dashboardMode ? 'UI5' : ragUiMode ? 'UI4' : knowledgeMode ? 'UI3' : ticketMode ? 'UI2' : 'UI1';
 const artifacts = path.join(root, `node_modules/.cache/${suite.toLowerCase()}-check`, String(Date.now()));
 const browserPath = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(fs.existsSync);
 if (!browserPath || !fs.existsSync(path.join(root, 'dist/index.html'))) throw new Error('Build frontend and install a browser before running this check.');
@@ -50,6 +54,7 @@ let calls = [], runtimeErrors = 0, unexpectedRequests = 0;
 const quote = 'Kiểm tra Wi-Fi đã bật và chế độ máy bay đã tắt.';
 const user = () => ({ id: 11, name: 'Người dùng kiểm thử', email: 'ui@example.invalid', role });
 const ticketFixture = createTicketFixture(user);
+const operationsFixture = operationsMode ? createOperationsFixture(user, ticketFixture) : null;
 const knowledgeFixture = createKnowledgeFixture(user);
 const ragFixture = createRagFixture(user);
 const dashboardFixture = createDashboardFixture(user);
@@ -67,14 +72,14 @@ try {
   const pending = new Map(); let sequence = 0;
   const send = (method, params = {}) => new Promise((resolve, reject) => {
     const id = ++sequence;
-    const timer = setTimeout(() => { pending.delete(id); reject(new Error('CDP timeout')); }, 15000);
+    const timer = setTimeout(() => { pending.delete(id); reject(new Error('CDP timeout: ' + method)); }, 15000);
     pending.set(id, { resolve, reject, timer }); ws.send(JSON.stringify({ id, method, params }));
   });
   async function intercept({ requestId, request }) {
     const url = new URL(request.url);
-    const route = url.pathname.match(/\/(auth|tickets|knowledge|rag|users)(?:\/.*)?$/)?.[0];
+    const route = url.pathname.match(/\/(auth|tickets|knowledge|rag|users|notifications)(?:\/.*)?$/)?.[0];
     if (!route && url.origin === origin) { await send('Fetch.continueRequest', { requestId }); return; }
-    const headers = [{ name: 'Content-Type', value: 'application/json' }, { name: 'Access-Control-Allow-Origin', value: origin }, { name: 'Access-Control-Allow-Headers', value: 'authorization,content-type' }, { name: 'Access-Control-Allow-Methods', value: 'GET,POST,PUT,PATCH,OPTIONS' }];
+    const headers = [{ name: 'Content-Type', value: 'application/json' }, { name: 'Access-Control-Allow-Origin', value: origin }, { name: 'Access-Control-Allow-Headers', value: 'authorization,content-type,idempotency-key' }, { name: 'Access-Control-Allow-Methods', value: 'GET,POST,PUT,PATCH,OPTIONS' }];
     let status = 200, body = {};
     if (request.method === 'OPTIONS') status = 204;
     else {
@@ -84,6 +89,9 @@ try {
         status = meStatus; body = status === 200 ? { user: user() } : { message: 'Phiên kiểm thử không khả dụng.' };
         if (usersMode && usersFixture.authWait) { usersFixture.authStarts++; await delay(usersFixture.authWait); }
       }
+      else if (operationsMode && /^\/(tickets|notifications)(?:\/|$)/.test(route || '')) ({ status, body } = await operationsFixture.handle(route, request));
+      else if (route === '/notifications' && request.method === 'GET') body = { success:true, notifications:[], unreadCount:0, nextCursor:null };
+      else if (route === '/tickets/assignees' && request.method === 'GET') body = {success:true,assignees:[{id:22,name:'IT kiểm thử',email:'it@example.invalid'}]};
       else if (auditMode && /^\/(tickets|knowledge)(?:\/|$)/.test(route || '')) ({ status, body } = await auditFixture.handle(route, request));
       else if (usersMode && /^\/users(?:\/|$)/.test(route || '')) {
         const reply = await usersFixture.handle(route, request);
@@ -96,7 +104,11 @@ try {
         ({ status, body } = reply);
       }
       else if (route === '/users' && request.method === 'GET' && role === 'ADMIN') body = { success: true, users: [{ ...user(), status: 'ACTIVE' }] };
-      else if ((ticketMode || ragUiMode) && /^\/tickets(?:\/|$)/.test(route || '')) ({ status, body } = await ticketFixture.handle(route, request));
+      else if ((ticketMode || feedbackMode || ragUiMode) && /^\/tickets(?:\/|$)/.test(route || '')) {
+        const reply = await ticketFixture.handle(route, request);
+        if (reply.networkError) { await send('Fetch.failRequest', { requestId, errorReason: 'ConnectionFailed' }); return; }
+        ({ status, body } = reply);
+      }
       else if (ragUiMode && /^\/(rag|knowledge)(?:\/|$)/.test(route || '')) {
         const reply = await ragFixture.handle(route, request);
         if (reply.hold) return; // Deliberately paused mock request, aborted by the frontend timeout/unmount.
@@ -157,7 +169,11 @@ try {
   await send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, mobile: false, deviceScaleFactor: 1 });
   await send('Page.navigate', { url: origin });
-  if (auditMode) {
+  if (operationsMode) {
+    await runOperationsChecks({ assert, check, evaluate, waitFor, until, click, fill, nav, login, send, noOverflow, screenshot, fixture:operationsFixture, setRole:value=>{role=value;} });
+  } else if (feedbackMode) {
+    await runFeedbackChecks({ assert, check, evaluate, waitFor, until, click, fill, nav, login, send, noOverflow, screenshot, fixture:ticketFixture, setRole:value=>{role=value;} });
+  } else if (auditMode) {
     await runAuditChecks({ assert, check, evaluate, waitFor, until, click, nav, login, send, noOverflow, screenshot, fixture: auditFixture, setRole: value => { role = value; } });
   } else if (usersMode) {
     await runUsersChecks({ assert, check, evaluate, waitFor, until, click, fill, nav, login, send, noOverflow, screenshot, fixture: usersFixture, setRole: value => { role = value; }, setMeStatus: value => { meStatus = value; } });
@@ -191,7 +207,8 @@ try {
       await nav('Yêu cầu hỗ trợ'); await waitFor('.tickets tbody tr');
       assert.equal(await evaluate("Array.from(document.querySelectorAll('.tickets button')).some(b=>b.textContent==='Tạo yêu cầu')"), role === 'EMPLOYEE');
       await click('.tickets .link-button'); await waitFor('.ticket-detail');
-      assert.equal(await evaluate("Array.from(document.querySelectorAll('.ticket-detail button')).some(b=>b.textContent==='Tiếp nhận')"), role !== 'EMPLOYEE');
+      assert.equal(await evaluate("Array.from(document.querySelectorAll('.ticket-detail button')).some(b=>b.textContent==='Tiếp nhận')"), role === 'IT');
+      assert.equal(await evaluate("!!document.querySelector('.ticket-administration')"), role === 'ADMIN');
       await noOverflow();
       if (role === 'EMPLOYEE') await screenshot('03-ticket-desktop');
     });

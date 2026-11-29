@@ -8,3 +8,13 @@ dist/
 # Cache model và báo cáo chạy local GĐ5.2
 backend/.cache/
 database/tk nv.sql
+
+# Authenticated browser artifacts stay local.
+frontend/playwright-report/
+frontend/test-results/
+frontend/.cache/
+*.trace.zip
+
+# Internal acceptance report and local account maintenance are not public release files.
+/docs/final-testing-report.md
+/backend/tools/demo-password-maintenance.cjs

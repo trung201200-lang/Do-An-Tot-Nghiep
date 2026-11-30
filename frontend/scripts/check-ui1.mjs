@@ -41,7 +41,15 @@ const server = http.createServer((req, res) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const profile = path.join(artifacts, 'profile');
-const browser = spawn(browserPath, ['--headless=new', '--disable-gpu', '--disable-background-networking', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1440,1000', 'about:blank'], { windowsHide: true, stdio: 'ignore' });
+const browser = spawn(browserPath, ['--headless=new', '--disable-gpu', '--disable-background-networking', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1440,1000', 'about:blank'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+// Report only classified startup failures, never raw browser output or request data.
+let startupCode = 'BROWSER_STARTUP_UNKNOWN';
+browser.stderr.on('data', chunk => {
+  const text = String(chunk);
+  if (/No usable sandbox|Failed to move to new namespace|Running as root without --no-sandbox|Operation not permitted.*sandbox/i.test(text)) startupCode = 'BROWSER_SANDBOX_UNAVAILABLE';
+  else if (/error while loading shared libraries/i.test(text)) startupCode = 'BROWSER_LIBRARY_MISSING';
+  else if (/SingletonLock|ProcessSingleton/i.test(text)) startupCode = 'BROWSER_PROFILE_LOCKED';
+});
 let ws, passed = 0, failureLabel = 'browser startup', browserFailure = false;
 browser.on('error', () => { browserFailure = true; });
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -65,7 +73,11 @@ const ticket = { id: 101, code: 'TK-000101', title: 'Yêu cầu kiểm thử gia
 const article = { id: 8, code: 'KB-000008', title: 'Hướng dẫn Wi-Fi kiểm thử', content: quote, status: 'PUBLISHED', creator_name: 'Bộ phận kiểm thử', updater_name: null, created_at: '2026-11-02T08:00:00Z', updated_at: '2026-11-02T08:00:00Z' };
 try {
   const portFile = path.join(profile, 'DevToolsActivePort');
-  await until(() => { if (browserFailure) throw new Error('Browser could not start'); return fs.existsSync(portFile); }, 'DevTools unavailable');
+  await until(() => {
+    if (browserFailure) throw new Error('BROWSER_SPAWN_FAILED');
+    if (browser.exitCode !== null || browser.signalCode !== null) throw new Error(`${startupCode}: exit=${browser.exitCode}, signal=${browser.signalCode}`);
+    return fs.existsSync(portFile);
+  }, 'DevTools unavailable');
   const port = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]);
   const tabs = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl);
@@ -282,6 +294,9 @@ try {
   console.log('Screenshots: ' + artifacts);
   await send('Browser.close').catch(() => {});
 } catch (error) {
+  if (process.env.GITHUB_ACTIONS === 'true' && failureLabel === 'browser startup') {
+    console.error(`::error title=UI browser startup::${startupCode}; exit=${browser.exitCode}; signal=${browser.signalCode}`);
+  }
   console.error(suite + '_FAILED: ' + failureLabel);
   // All browser state is synthetic. Print only the test failure, never request bodies.
   console.error(String(error.message).split('\n').slice(0, 4).join('\n'));

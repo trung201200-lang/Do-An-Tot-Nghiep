@@ -41,7 +41,10 @@ const server = http.createServer((req, res) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const profile = path.join(artifacts, 'profile');
-const browser = spawn(browserPath, ['--headless=new', '--disable-gpu', '--disable-background-networking', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1440,1000', 'about:blank'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+// Ubuntu hosted CI cannot provide Chromium's namespace sandbox (SIGABRT).
+// Match Playwright's default only for this disposable, API-intercepted CI browser.
+const ciBrowserArgs = process.platform === 'linux' && process.env.GITHUB_ACTIONS === 'true' ? ['--no-sandbox'] : [];
+const browser = spawn(browserPath, [...ciBrowserArgs, '--headless=new', '--disable-gpu', '--disable-background-networking', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1440,1000', 'about:blank'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
 // Report only classified startup failures, never raw browser output or request data.
 let startupCode = 'BROWSER_STARTUP_UNKNOWN';
 browser.stderr.on('data', chunk => {

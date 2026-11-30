@@ -27,9 +27,7 @@ const codes = new Set([
   'SELF_SIGNED_CERT_IN_CHAIN', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
   'ER_NO_SUCH_TABLE', 'ER_BAD_FIELD_ERROR', 'ER_ACCESS_DENIED_ERROR', 'ER_BAD_DB_ERROR',
   'ER_PARSE_ERROR', 'ER_LOCK_WAIT_TIMEOUT', 'ER_LOCK_DEADLOCK', 'PROTOCOL_CONNECTION_LOST',
-  ...['KEY_MISSING', 'MODEL_CONFIGURATION', 'CONFIGURATION', 'RATE_LIMIT', 'MODEL_UNAVAILABLE',
-    'TIMEOUT', 'UNAVAILABLE', 'INCOMPLETE', 'EMPTY', 'INVALID_OUTPUT', 'INVALID_EVIDENCE']
-    .map(code => 'GEMINI_' + code),
+  'GENERATION_INVALID_OUTPUT', 'GENERATION_INVALID_EVIDENCE',
   ...['CONFIGURATION', 'MODEL_UNAVAILABLE', 'HTTP_ERROR', 'INVALID_RESPONSE', 'INCOMPLETE',
     'EMPTY', 'INVALID_OUTPUT', 'INVALID_EVIDENCE', 'TIMEOUT', 'UNAVAILABLE']
     .map(code => 'OLLAMA_' + code),
@@ -44,7 +42,7 @@ function setDiagnosticStage(stage) {
 }
 function setDiagnosticProvider(provider) {
   const state = requests.getStore();
-  if (state) state.provider = ['gemini', 'ollama'].includes(provider) ? provider : 'unknown';
+  if (state) state.provider = provider === 'ollama' ? provider : 'unknown';
 }
 function markProviderCalled() {
   const state = requests.getStore();

@@ -3,14 +3,14 @@ const {normalizeText}=require('./text');
 const {RagError,ensureNoSecrets}=require('./generationSafety');
 const fallback=()=>({answered:false,answer:config.FALLBACK,sources:[]});
 function invalidEvidence(validationReason) {
-  const error=new RagError('GEMINI_INVALID_EVIDENCE',502,'Không xác minh được căn cứ của phản hồi.');
+  const error=new RagError('GENERATION_INVALID_EVIDENCE',502,'Không xác minh được căn cứ của phản hồi.');
   error.validationReason=validationReason;return error;
 }
 function normalizeOutput(raw,context) {
   ensureNoSecrets(raw);
   let output;
-  try{output=JSON.parse(raw);}catch{throw new RagError('GEMINI_INVALID_OUTPUT',502,'Gemini trả dữ liệu không hợp lệ.');}
-  if(!output||typeof output!=='object'||Array.isArray(output)||Object.keys(output).some(k=>!['answered','answer','evidence'].includes(k))||typeof output.answered!=='boolean'||typeof output.answer!=='string'||!output.answer.trim()||output.answer.length>8000||!Array.isArray(output.evidence)||output.evidence.length>8)throw new RagError('GEMINI_INVALID_OUTPUT',502,'Gemini trả dữ liệu không hợp lệ.');
+  try{output=JSON.parse(raw);}catch{throw new RagError('GENERATION_INVALID_OUTPUT',502,'Dữ liệu sinh câu trả lời không hợp lệ.');}
+  if(!output||typeof output!=='object'||Array.isArray(output)||Object.keys(output).some(k=>!['answered','answer','evidence'].includes(k))||typeof output.answered!=='boolean'||typeof output.answer!=='string'||!output.answer.trim()||output.answer.length>8000||!Array.isArray(output.evidence)||output.evidence.length>8)throw new RagError('GENERATION_INVALID_OUTPUT',502,'Dữ liệu sinh câu trả lời không hợp lệ.');
   if(!output.answered)return {response:fallback(),evidence:[],reason:'INSUFFICIENT_CONTEXT'};
   if(!output.evidence.length)throw invalidEvidence('MISSING_EVIDENCE');
   if(/KB-\d+/i.test(output.answer))throw invalidEvidence('ANSWER_CONTAINS_KB_CODE');

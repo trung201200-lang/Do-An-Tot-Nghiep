@@ -45,7 +45,7 @@ async function main() {
   await verifySources(db, context);
   if (process.argv.includes('--service')) {
     let status;
-    const provider = createGenerationProvider({ geminiFactory: blocked,
+    const provider = createGenerationProvider({
       ollamaFactory: options => createOllamaClient({ ...options, fetchImpl: async (url, request) => {
         if (url !== settings.endpoint || request.method !== 'POST' || calls >= 2) return blocked();
         calls++;
@@ -70,10 +70,10 @@ async function main() {
       emit({ check: 'service', attempt, status, latencyMs: Math.round(performance.now() - started),
         generationMs: Math.round(result.trace.timing.generationMs), reason: result.trace.reason,
         answered: result.response.answered, provider: result.trace.provider, providerCalled: result.trace.providerCalled,
-        geminiCalled: result.trace.geminiCalled, evidenceCount: result.trace.evidence?.length ?? 0,
+        provider: result.trace.provider, evidenceCount: result.trace.evidence?.length ?? 0,
         sources: result.response.sources.map(s => s.code) });
     }
-    emit({ check: 'complete', mode: 'service', ollamaCalls: calls, geminiCalls: 0 });
+    emit({ check: 'complete', mode: 'service', ollamaCalls: calls, externalProviderCalls: 0 });
     return;
   }
   const synthetic = [{ articleId: 1, code: 'KB-000001', title: 'Wi-Fi', score: 1,
@@ -112,7 +112,7 @@ async function main() {
       });
       let normalized, validationCode = null;
       try { normalized = normalizeOutput(generated.text, test.context); }
-      catch (error) { validationCode = ['GEMINI_INVALID_EVIDENCE', 'GEMINI_INVALID_OUTPUT', 'SENSITIVE_DATA'].includes(error.code) ? error.code : 'UNKNOWN'; }
+      catch (error) { validationCode = ['GENERATION_INVALID_EVIDENCE', 'GENERATION_INVALID_OUTPUT', 'SENSITIVE_DATA'].includes(error.code) ? error.code : 'UNKNOWN'; }
       // Conservative lexical check, NOT a semantic-grounding score.
       const answerIsSourceSubstring = test.context.some(c => c.text.includes(normalizeText(output.answer)));
       emit({ check: 'case', mode, id: test.id, expected: test.expected, status, latencyMs: Math.round(performance.now() - started),

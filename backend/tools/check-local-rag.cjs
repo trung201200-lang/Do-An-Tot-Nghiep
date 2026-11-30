@@ -9,7 +9,9 @@ async function run(database) {
   try { console.log = () => {}; require('../src/config/env'); } finally { console.log = log; }
   db.ensure(process.env.RAG_PROVIDER === 'ollama' && process.env.OLLAMA_MODEL === 'qwen2.5:1.5b', 'PROVIDER_GUARD');
   const settings = require('../src/rag/ollamaClient').readOllamaConfig();
-  const c = await db.connect(database);
+  const mysql = require('mysql2/promise');
+  db.ensure(process.env.DB_NAME === database && process.env.DB_USER !== 'helpdesk_runtime', 'TEST_CONNECTION_REQUIRED');
+  const c = await mysql.createConnection({ host:process.env.DB_HOST, port:Number(process.env.DB_PORT), user:process.env.DB_USER, password:process.env.DB_PASSWORD, database, dateStrings:true, timezone:'Z' });
   let service;
   const rows = [];
   try {
@@ -33,11 +35,11 @@ async function run(database) {
       // Strict extractive coverage is diagnostic only: paraphrases need semantic review.
       const clauses = response.answer.split(/\n+/).map(s => s.replace(/^\s*(?:\d+[.)]|[-*•])\s*/, '').trim()).filter(Boolean);
       const extractiveClauses = clauses.filter(s => trace.context.some(c => c.text.includes(s))).length;
-      const passed = !trace.geminiCalled && (expected
+      const passed = trace.provider === 'ollama' && trace.model === 'qwen2.5:1.5b' && (expected
         ? response.answered && sourceCodes.includes(expected) && evidence.length > 0 && evidence.every(e => e.exactMatch) && citedOnlyFromEvidence
         : !response.answered && sourceCodes.length === 0);
       rows.push({ label, status: passed ? 'PASS' : 'FAIL', answered: response.answered, sources: sourceCodes,
-        provider: trace.provider, model: trace.model, providerCalled: trace.providerCalled, geminiCalled: trace.geminiCalled,
+        provider: trace.provider, model: trace.model, providerCalled: trace.providerCalled,
         reason: trace.reason, validationCode: trace.validationCode || null, validationReason: trace.validationReason || null,
         evidence, citedOnlyFromEvidence, extractiveCoverage: { exactClauses: extractiveClauses, clauses: clauses.length, semanticEntailmentVerified: false },
         top: trace.retrieval.map(r => ({ code: r.code, score: r.similarity })),

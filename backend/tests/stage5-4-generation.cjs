@@ -1,3 +1,5 @@
+// Historical runner retained for provenance; use isolated frontend/e2e and test:unit instead.
+throw new Error('HISTORICAL_RUNNER_RETIRED: see docs/ollama-only-regression.md');
 const fs=require('node:fs');const path=require('node:path');const assert=require('node:assert/strict');const {performance}=require('node:perf_hooks');const {execFileSync}=require('node:child_process');
 const pool=require('../src/config/db');const {runLogic}=require('./stage5-4-logic.cjs');const {runApi}=require('./stage5-4-api.cjs');
 const {createRagService}=require('../src/rag/generationService');const {ensureNoSecrets}=require('../src/rag/generationSafety');const config=require('../src/rag/generationConfig');const {stats}=require('../src/rag/retrievalEvaluation');

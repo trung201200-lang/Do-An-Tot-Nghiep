@@ -90,7 +90,7 @@ async function runLogic() {
   const quote='Hướng dẫn kiểm tra trong Kho kiến thức. '.repeat(30);
   const context=[{articleId:1,code:'KB-TEST',title:'Test',score:0.9,text:quote}];
   const raw=evidence=>JSON.stringify({answered:true,answer:'Hướng dẫn kiểm tra.',evidence});
-  await check('P2-02 suffix bịa sau 500 vẫn bị chặn trước truncate',()=>assert.throws(()=>normalizeOutput(raw([quote+'NỘI DUNG BỊA']),context),e=>e.code==='GEMINI_INVALID_EVIDENCE'));
+  await check('P2-02 suffix bịa sau 500 vẫn bị chặn trước truncate',()=>assert.throws(()=>normalizeOutput(raw([quote+'NỘI DUNG BỊA']),context),e=>e.code==='GENERATION_INVALID_EVIDENCE'));
   await check('P2-02 nguồn sai, quote rỗng/ngắn, schema sai bị chặn',()=>{for(const e of [['Không thuộc nội dung bài viết được chọn.'],[' '],['ngắn'],[42],[],Array(9).fill(quote)])assert.throws(()=>normalizeOutput(raw(e),context));});
   await check('P2-02 excerpt không cắt đôi surrogate pair',()=>{
     const text='😀'.repeat(300); const r=normalizeOutput(raw([text]),[{...context[0],text}]);

@@ -62,7 +62,7 @@ test('Invented, cross-article concatenated or partially valid evidence is reject
 });
 test('Model-written KB codes and source metadata cannot override backend attribution', () => {
   assert.throws(() => normalizeOutput(output('Theo KB-000013: ' + wifi, [wifi]), context), e => e.validationReason === 'ANSWER_CONTAINS_KB_CODE');
-  assert.throws(() => normalizeOutput(JSON.stringify({ answered: true, answer: wifi, evidence: [wifi], sources: [{ code: 'KB-000013' }] }), context), e => e.code === 'GEMINI_INVALID_OUTPUT');
+  assert.throws(() => normalizeOutput(JSON.stringify({ answered: true, answer: wifi, evidence: [wifi], sources: [{ code: 'KB-000013' }] }), context), e => e.code === 'GENERATION_INVALID_OUTPUT');
 });
 test('Threshold, publication checks and refusal keep their existing rules', () => {
   assert.equal(config.THRESHOLD, 0.8504602347669256);

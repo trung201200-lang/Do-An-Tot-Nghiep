@@ -1,7 +1,7 @@
 // Allowlist of existing mock/pure unit suites. No DB integration/backup scripts.
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
-const suites = ['stage7-1-providers.cjs','stage7-2-ollama.cjs','rag-diagnostics.cjs',
+const suites = ['ollama-only.cjs','stage7-1-providers.cjs','stage7-2-ollama.cjs','rag-diagnostics.cjs',
   'stage7-2-2-grounding.cjs','rag-printer-evidence.cjs','rag-source-attribution.cjs',
   'ticket-deployment-unit.cjs','acceptance-tools-unit.cjs'];
 let failed = false;

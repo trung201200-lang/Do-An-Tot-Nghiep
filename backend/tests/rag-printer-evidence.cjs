@@ -83,7 +83,7 @@ async function main() {
   await check('Absent or null evidence is invalid schema, never MISSING_EVIDENCE', async () => {
     for (const output of [{ answered: true, answer: quote }, { answered: true, answer: quote, evidence: null }]) {
       await assert.rejects(mockClient(output).generate(buildOllamaPrompt(question, context)), e => e.code === 'OLLAMA_INVALID_OUTPUT');
-      assert.throws(() => normalizeOutput(JSON.stringify(output), context), e => e.code === 'GEMINI_INVALID_OUTPUT' && e.validationReason === undefined);
+      assert.throws(() => normalizeOutput(JSON.stringify(output), context), e => e.code === 'GENERATION_INVALID_OUTPUT' && e.validationReason === undefined);
     }
   });
   await check('Adapter never fabricates evidence when a model ignores the grammar', async () => {
@@ -119,12 +119,12 @@ async function main() {
     assert.equal(r.response.answered, false); assert.deepEqual(r.response.sources, []);
     assert.equal(r.response.answer.includes(quote), false);
     assert.equal(r.trace.reason, 'INVALID_EVIDENCE'); assert.equal(r.trace.providerCalled, true);
-    assert.equal(r.trace.geminiCalled, false); assert.equal(f.state.calls, 1);
+    assert.equal(r.trace.provider, 'ollama'); assert.equal(f.state.calls, 1);
     assert.equal(f.state.sourceChecks, 2); assert.deepEqual(r.trace.evidence, []);
     assert.deepEqual(Object.keys(r.response).sort(), ['answer', 'answered', 'sources']);
   });
   for (const [index, [reason, output]] of invalid.entries()) await check('Strict rejection and safe subreason ' + reason + ' case ' + index, async () => {
-    assert.throws(() => normalizeOutput(JSON.stringify(output), context), e => e.code === 'GEMINI_INVALID_EVIDENCE' && e.validationReason === reason);
+    assert.throws(() => normalizeOutput(JSON.stringify(output), context), e => e.code === 'GENERATION_INVALID_EVIDENCE' && e.validationReason === reason);
     const f = fixture(output); const r = await f.service.ask(question);
     assert.equal(r.response.answered, false); assert.equal(r.trace.validationReason, reason);
     assert.equal(r.trace.validationCode, 'OLLAMA_INVALID_EVIDENCE'); assert.deepEqual(r.response.sources, []);
@@ -144,8 +144,8 @@ async function main() {
     const r = await fixture({ answered: false, answer: quote, evidence: [quote] }).service.ask(question);
     assert.equal(r.trace.reason, 'INSUFFICIENT_CONTEXT'); assert.deepEqual(r.response.sources, []);
   });
-  await check('Gemini invalid evidence and malformed Ollama output remain errors', async () => {
-    await assert.rejects(fixture(invalid[4][1], 'gemini').service.ask(question), e => e.code === 'GEMINI_INVALID_EVIDENCE');
+  await check('Unsupported injected provider and malformed Ollama output are rejected', async () => {
+    assert.throws(() => fixture(invalid[4][1], 'gemini'), e => e.code === 'GENERATION_PROVIDER_CONFIGURATION');
     await assert.rejects(fixture('invalid JSON').service.ask(question), e => e.code === 'OLLAMA_INVALID_OUTPUT');
   });
   await check('Provider failures are not swallowed or retried', async () => {

@@ -178,7 +178,7 @@ async function main() {
     assert.equal(logs[2].stage, 'kb_read'); assert.equal(logs[2].providerCalled, false);
   });
   await check('Concurrent providers stay isolated; arbitrary metadata is not serialized', async () => {
-    const one = fixture('gemini'), two = fixture('ollama'); let release, entered;
+    const one = fixture('ollama'), two = fixture('ollama'); let release, entered;
     const ready = new Promise(resolve => { entered = resolve; });
     const gate = new Promise(resolve => { release = resolve; });
     one.provider.generate = async () => { entered(); await gate; throw error('ECONNRESET'); };
@@ -186,7 +186,7 @@ async function main() {
     two.loadEmbedding = async () => { throw error('ENOENT'); };
     await request(() => createRagService(two.pool, two)); release(); await first;
     assert.equal(logs[0].provider, 'ollama'); assert.equal(logs[0].providerCalled, false);
-    assert.equal(logs[1].provider, 'gemini'); assert.equal(logs[1].providerCalled, true);
+    assert.equal(logs[1].provider, 'ollama'); assert.equal(logs[1].providerCalled, true);
     withRagDiagnostics(() => { setDiagnosticStage('PRIVATE_STAGE'); setDiagnosticProvider('PRIVATE_PROVIDER'); logRagError(error('UNKNOWN_PRIVATE_CODE')); });
     assert.equal(logs[2].stage, 'unknown'); assert.equal(logs[2].provider, 'unknown');
     assert.equal(logs[2].error.code, 'UNKNOWN');

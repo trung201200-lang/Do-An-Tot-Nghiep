@@ -76,12 +76,15 @@ const ticket = { id: 101, code: 'TK-000101', title: 'Yêu cầu kiểm thử gia
 const article = { id: 8, code: 'KB-000008', title: 'Hướng dẫn Wi-Fi kiểm thử', content: quote, status: 'PUBLISHED', creator_name: 'Bộ phận kiểm thử', updater_name: null, created_at: '2026-11-02T08:00:00Z', updated_at: '2026-11-02T08:00:00Z' };
 try {
   const portFile = path.join(profile, 'DevToolsActivePort');
+  let port;
   await until(() => {
     if (browserFailure) throw new Error('BROWSER_SPAWN_FAILED');
     if (browser.exitCode !== null || browser.signalCode !== null) throw new Error(`${startupCode}: exit=${browser.exitCode}, signal=${browser.signalCode}`);
-    return fs.existsSync(portFile);
+    // Chromium may still be writing/locking the file after it becomes visible.
+    try { port = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]); }
+    catch (error) { if (['ENOENT', 'EBUSY'].includes(error.code)) return false; throw error; }
+    return Number.isInteger(port) && port > 0 && port <= 65535;
   }, 'DevTools unavailable');
-  const port = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]);
   const tabs = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl);
   await new Promise((resolve, reject) => { ws.addEventListener('open', resolve, { once: true }); ws.addEventListener('error', reject, { once: true }); });

@@ -17,7 +17,7 @@ export function createDashboardFixture(user) {
     if (route === '/users' && user().role !== 'ADMIN') throw new Error('Unauthorized account lookup');
     if (fixture.holds[route]) return { hold: true };
     const status = fixture.statuses[route] || 200;
-    const body = fixture.responses[route] ?? (route === '/tickets' ? { success: true, tickets: fixture.tickets.filter(row => user().role !== 'EMPLOYEE' || row.created_by === user().id) }
+    const body = fixture.responses[route] ?? (route.match(/^\/tickets\/\d+$/) ? {success:true,ticket:fixture.tickets.find(t=>t.id===Number(route.split('/').at(-1)))} : route === '/tickets' ? { success: true, tickets: fixture.tickets.filter(row => user().role !== 'EMPLOYEE' || row.created_by === user().id) }
       : route === '/knowledge' ? { success: true, articles: fixture.articles.filter(row => user().role !== 'EMPLOYEE' || row.status === 'PUBLISHED') } : { success: true, users: fixture.users });
     if (fixture.waits[route]) await new Promise(resolve => setTimeout(resolve, fixture.waits[route]));
     return { status, body: status === 200 ? body : { success: false, message: 'Lỗi giả lập' } };
@@ -54,11 +54,20 @@ export async function runDashboardChecks(ctx) {
     fixture.responses = {};
   });
   await check('Employee shortcuts route to existing Ticket, KB and AI without writes', async () => {
-    await click('[data-shortcut="tickets"]'); await waitFor('.tickets tbody tr');
-    assert.equal(await evaluate("Array.from(document.querySelectorAll('.tickets button')).some(b=>b.textContent==='Tạo yêu cầu')"), true);
+    await click('[data-shortcut="tickets"]'); await waitFor('#ticket-title');
+    assert.equal(await evaluate("!!document.querySelector('#ticket-description')"), true);
     await nav('Tổng quan'); await settle(); await click('[data-shortcut="knowledge"]'); await waitFor('.kb-list');
     await nav('Tổng quan'); await settle(); await click('[data-shortcut="rag"]'); await waitFor('.rag-form');
     assert.equal(fixture.calls.every(call => call.method === 'GET'), true); await nav('Tổng quan'); await settle();
+  });
+  await check('Dashboard opens exact detail and filtered queue without writes', async () => {
+    await click('.dashboard-ticket-list [data-ticket-id="107"] .dashboard-ticket-link'); await waitFor('.ticket-detail');
+    assert.equal(await evaluate("document.querySelector('.ticket-page__heading h2').textContent"), 'Chi tiết TKT-000107');
+    assert.equal(await evaluate("document.querySelector('[aria-current=step]').textContent.includes('Đã đóng')"), true);
+    await nav('Tổng quan'); await settle(); await click('[data-metric="resolved"]'); await waitFor('.tickets tbody tr');
+    assert.equal(await evaluate("document.querySelectorAll('.tickets tbody tr').length"), 1);
+    assert.equal(await evaluate("document.querySelector('.tickets tbody').textContent.includes('TKT-000106')"), true);
+    assert.equal(fixture.calls.every(call=>call.method==='GET'), true); await nav('Tổng quan'); await settle();
   });
   await check('Missing or invalid timestamps are not invented and do not change totals', async () => {
     fixture.tickets.find(row => row.id === 107).created_at = null;
@@ -90,13 +99,13 @@ export async function runDashboardChecks(ctx) {
   await check('ADMIN exact ticket, KB and account statistics from three real response shapes', async () => {
     assert.equal(await value('tickets', 'total'), '10'); assert.equal(await value('tickets', 'new'), '2'); assert.equal(await value('tickets', 'in-progress'), '2');
     for (const status of ['NEW', 'RECEIVED', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']) assert.equal(await distribution('tickets', status), '2');
-    assert.deepEqual(await ids(), [110, 109, 108, 107, 106]);
+    assert.deepEqual(await ids(), [109, 108, 106, 105, 104]);
     assert.equal(await value('knowledge', 'knowledge-total'), '5'); assert.equal(await value('users', 'users-total'), '5');
     for (const [role, count] of [['ADMIN', '1'], ['IT', '2'], ['EMPLOYEE', '2']]) assert.equal(await distribution('users', role), count);
     assert.equal(await evaluate("document.querySelector('[data-account-status=\"ACTIVE\"] dd').textContent"), '3');
     assert.equal(await evaluate("document.querySelector('[data-account-status=\"INACTIVE\"] dd').textContent"), '2');
     assert.equal(fixture.calls.filter(call => call.route === '/users').every(call => call.role === 'ADMIN'), true);
-    assert.equal(await evaluate("Array.from(document.querySelectorAll('[data-source=\"tickets\"] .dashboard-bar span')).every(el=>el.style.width==='20%')"), true);
+    assert.equal(await evaluate("Array.from(document.querySelectorAll('[data-source=\"tickets\"] .dashboard-statuses .dashboard-bar span')).every(el=>el.style.width==='20%')"), true);
     await noOverflow(); await screenshot('03-dashboard-admin');
   });
   await check('Each source error hides its numbers while other sources remain usable; retry recovers', async () => {

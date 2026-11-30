@@ -26,6 +26,7 @@ export default function App() {
   const activeToken = useRef(token);
   const accessRevision = useRef(0);
   activeToken.current = token;
+  function openDashboardTicket(options) { setTicketQuestion(''); setTicketOpen({ ...options, nonce: crypto.randomUUID() }); setSection('tickets'); }
   function navigate(next) { setTicketQuestion(''); setTicketOpen(null); setSection(next === 'users' && user?.role !== 'ADMIN' ? 'overview' : next); }
 
   async function refreshAccess() {
@@ -126,8 +127,8 @@ export default function App() {
   const visibleSection = section === 'users' && user.role !== 'ADMIN' ? 'overview' : section;
   return <AppShell user={user} token={token} section={visibleSection} onNavigate={navigate} onLogout={() => logout()} onUnauthorized={logout} onOpenTicket={id=>{setTicketQuestion('');setTicketOpen({id,nonce:crypto.randomUUID()});setSection('tickets');}}>
     {error && <Alert>{error}</Alert>}
-    {visibleSection === 'overview' ? <OverviewPage key={`${user.id}:${user.role}`} token={token} user={user} onUnauthorized={logout} onNavigate={navigate} />
-      : visibleSection === 'tickets' ? <Tickets key={`${user.id}:${user.role}:${ticketOpen?.nonce||''}`} token={token} user={user} onUnauthorized={logout} initialTicketId={ticketOpen?.id} initialQuestion={user.role === 'EMPLOYEE' ? ticketQuestion : ''} />
+    {visibleSection === 'overview' ? <OverviewPage key={`${user.id}:${user.role}`} token={token} user={user} onUnauthorized={logout} onNavigate={navigate} onOpenTicket={id => openDashboardTicket({id})} onCreateTicket={() => openDashboardTicket({create:true})} onFilterTickets={quick => openDashboardTicket({quick})} />
+      : visibleSection === 'tickets' ? <Tickets key={`${user.id}:${user.role}:${ticketOpen?.nonce||''}`} token={token} user={user} onUnauthorized={logout} initialTicketId={ticketOpen?.id} initialCreate={ticketOpen?.create} initialQuick={ticketOpen?.quick} initialQuestion={user.role === 'EMPLOYEE' ? ticketQuestion : ''} />
         : visibleSection === 'knowledge' ? <KnowledgeBase key={`${user.id}:${user.role}`} token={token} user={user} onUnauthorized={logout} />
           : visibleSection === 'rag' ? <RagAssistant key={`${user.id}:${user.role}`} token={token} user={user} onUnauthorized={logout} onCreateTicket={question => { if (user.role === 'EMPLOYEE') { setTicketQuestion(question); setSection('tickets'); } }} />
             : visibleSection === 'users' && user.role === 'ADMIN' ? <UserManagement key={`${user.id}:${user.role}`} token={token} user={user} onUnauthorized={logout} onAccessDenied={refreshAccess} onSelfChanged={applySelfChange} /> : null}

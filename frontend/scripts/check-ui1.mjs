@@ -6,6 +6,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { chromium } from '@playwright/test';
 import { createTicketFixture, runTicketChecks } from './ticket-ui-checks.mjs';
 import { runFeedbackChecks } from './ticket-feedback-ui-checks.mjs';
 import { createOperationsFixture, runOperationsChecks } from './ticket-operations-ui-checks.mjs';
@@ -26,7 +27,7 @@ const usersMode = process.argv.includes('--users');
 const auditMode = process.argv.includes('--audit');
 const suite = operationsMode ? 'TicketOperations' : feedbackMode ? 'TicketFeedback' : auditMode ? 'UI7' : usersMode ? 'UI6' : dashboardMode ? 'UI5' : ragUiMode ? 'UI4' : knowledgeMode ? 'UI3' : ticketMode ? 'UI2' : 'UI1';
 const artifacts = path.join(root, `node_modules/.cache/${suite.toLowerCase()}-check`, String(Date.now()));
-const browserPath = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(fs.existsSync);
+const browserPath = [...(process.platform === 'win32' ? ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'] : []), chromium.executablePath()].find(fs.existsSync);
 if (!browserPath || !fs.existsSync(path.join(root, 'dist/index.html'))) throw new Error('Build frontend and install a browser before running this check.');
 fs.mkdirSync(artifacts, { recursive: true });
 const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css' };
@@ -98,7 +99,7 @@ try {
         if (reply.networkError) { await send('Fetch.failRequest', { requestId, errorReason: 'ConnectionFailed' }); return; }
         ({ status, body } = reply);
       }
-      else if (dashboardMode && ['/tickets', '/knowledge', '/users'].includes(route)) {
+      else if (dashboardMode && (['/tickets', '/knowledge', '/users'].includes(route) || /^\/tickets\/\d+$/.test(route))) {
         const reply = await dashboardFixture.handle(route, request);
         if (reply.hold) return;
         ({ status, body } = reply);

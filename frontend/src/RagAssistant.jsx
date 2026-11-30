@@ -12,9 +12,6 @@ const failureText = failure => {
   if (failure.code === 'OLLAMA_UNAVAILABLE') return 'Không kết nối được Ollama. Vui lòng kiểm tra dịch vụ local đã chạy.';
   if (failure.code === 'OLLAMA_MODEL_UNAVAILABLE') return 'Không tìm thấy model Ollama. Vui lòng kiểm tra model đã được tải trên backend.';
   if (failure.code === 'OLLAMA_CONFIGURATION') return 'Cấu hình Ollama trên backend chưa hợp lệ.';
-  if (['GEMINI_INVALID_EVIDENCE', 'GEMINI_INVALID_OUTPUT', 'GEMINI_INCOMPLETE', 'GEMINI_EMPTY'].includes(failure.code))
-    return 'Chưa xác minh được câu trả lời từ nguồn kiến thức. Bạn có thể diễn đạt lại câu hỏi hoặc thử lại sau.';
-  if (failure.code === 'GEMINI_RATE_LIMIT') return 'Dịch vụ trả lời đang hết hạn mức hoặc giới hạn lượt hỏi. Vui lòng thử lại sau.';
   if (failure.status === 400) return 'Câu hỏi không hợp lệ hoặc quá dài. Vui lòng rút gọn và không nhập thông tin bí mật.';
   if (failure.status === 403) return 'Bạn không có quyền sử dụng trợ lý lúc này.';
   if (failure.status === 404) return 'Không tìm thấy chức năng hỏi đáp. Vui lòng thử lại sau.';
@@ -28,6 +25,13 @@ function validResult(data) {
   return data && typeof data.answered === 'boolean' && typeof data.answer === 'string' && data.answer.trim()
     && Array.isArray(data.sources) && (data.answered ? data.sources.length > 0 : data.sources.length === 0)
     && data.sources.every(source => source && typeof source.code === 'string' && typeof source.title === 'string');
+}
+
+function WaitingAnswer() {
+  const [started] = useState(() => performance.now());
+  const [elapsed,setElapsed] = useState(0);
+  useEffect(()=>{const timer=setInterval(()=>setElapsed(Math.floor((performance.now()-started)/1000)),1000);return()=>clearInterval(timer);},[started]);
+  return <div className="rag-waiting"><LoadingState message="Đang tìm thông tin và tạo câu trả lời…"/><p>Đã chờ {elapsed} giây · Mỗi câu hỏi được xử lý độc lập.</p></div>;
 }
 
 export default function RagAssistant({ token, user, onUnauthorized, onCreateTicket }) {
@@ -114,7 +118,7 @@ export default function RagAssistant({ token, user, onUnauthorized, onCreateTick
       <ol className="rag-conversation" aria-label="Các lượt hỏi đáp trong phiên màn hình">{turns.map(turn => <li key={turn.id} className="rag-turn" data-turn-status={turn.status}>
         <div className="rag-question-bubble"><span className="rag-speaker">Bạn · Lượt {turn.id}</span><p className="multiline">{turn.question}</p></div>
         <article className="rag-result" aria-label={`Trợ lý trả lời lượt ${turn.id}`}><div className="rag-speaker rag-speaker--ai"><Icon name="sparkles" size={18} />Trợ lý AI</div>
-          {turn.status === 'pending' ? <LoadingState message="Đang tìm thông tin và tạo câu trả lời…" /> : turn.status === 'error' ? <><Alert>{turn.error}</Alert><Button variant="secondary" disabled={busy} onClick={() => fillQuestion(turn.question)}>Dùng lại câu hỏi</Button></> :
+          {turn.status === 'pending' ? <WaitingAnswer /> : turn.status === 'error' ? <><Alert>{turn.error}</Alert><Button variant="secondary" disabled={busy} onClick={() => fillQuestion(turn.question)}>Dùng lại câu hỏi</Button></> :
             <RagAnswer result={turn.result} articles={articles} onOpenSource={setSource} onCreateTicket={user.role === 'EMPLOYEE' ? () => onCreateTicket(turn.question) : null} busy={busy} />}
         </article>
       </li>)}</ol>

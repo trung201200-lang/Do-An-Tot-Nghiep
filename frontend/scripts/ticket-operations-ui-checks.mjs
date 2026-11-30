@@ -92,6 +92,9 @@ export async function runOperationsChecks(ctx){
     const reason='<img src=x onerror="window.__operationsXss=1"> Lý do nội bộ kiểm thử.';
     await fill('#ticket-admin-reason',reason);await button('Yêu cầu xử lý lại');await waitFor('dialog[open]');await button('Gửi yêu cầu xử lý lại');await settled();
     await until(()=>evaluate("!!document.querySelector('.ticket-detail__summary .ui-badge--status-IN_PROGRESS')"),'Rework status not updated');
+    assert.equal(await evaluate("document.querySelectorAll('.ticket-progress [aria-current=step]').length"),1);
+    assert.equal(await evaluate("document.querySelector('.ticket-progress [aria-current=step]').textContent.includes('Đang xử lý')"),true);
+    assert.equal(await evaluate("document.querySelector('.ticket-next-step').textContent.includes('xử lý lại')"),true);
     assert.deepEqual(writes().at(-1).input,{solutionId:501,reason});assert.equal(fixture.tickets.rows[0].solution,'Giải pháp nguyên bản.');
     assert.equal(await evaluate("document.querySelector('.ticket-solutions').textContent.includes('<img src=x')"),true);
     assert.equal(await evaluate("document.querySelector('.ticket-timeline').textContent.includes('Lý do xử lý lại nội bộ: <img')"),true);
@@ -106,6 +109,8 @@ export async function runOperationsChecks(ctx){
     assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.dashboard-ticket-list li')).slice(0,2).map(e=>Number(e.dataset.ticketId))"),[103,101]);
     await nav('Yêu cầu hỗ trợ');await waitFor('.ticket-table');
     assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.ticket-table [data-open-ticket]')).slice(0,2).map(e=>Number(e.dataset.openTicket))"),[103,101]);
+    await evaluate("Array.from(document.querySelectorAll('.ticket-quick-filters button')).find(b=>b.textContent.includes('Cần xử lý lại')).click()");
+    await settled();assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.ticket-table [data-open-ticket]')).map(e=>Number(e.dataset.openTicket))"),[103,101]);
     assert.equal(rows[0].priority,'HIGH');assert.equal(rows[2].priority,'LOW');
   });
   await check('Notifications open correct Ticket, mark read and support Escape/focus',async()=>{

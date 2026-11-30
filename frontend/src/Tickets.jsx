@@ -6,10 +6,10 @@ import { TicketList, TicketForm, TicketDetail } from './components/tickets/Ticke
 import TicketAdministration from './components/tickets/TicketAdministration';
 import './styles/tickets.css';
 
-export default function Tickets({ token, user, onUnauthorized, initialQuestion = '', initialTicketId }) {
+export default function Tickets({ token, user, onUnauthorized, initialQuestion = '', initialTicketId, initialCreate = false, initialQuick = '' }) {
   const [tickets, setTickets] = useState([]);
   const [selected, setSelected] = useState(null);
-  const [creating, setCreating] = useState(Boolean(initialQuestion) && user.role === 'EMPLOYEE');
+  const [creating, setCreating] = useState((Boolean(initialQuestion) || initialCreate) && user.role === 'EMPLOYEE');
   const [formInitial, setFormInitial] = useState(() => initialQuestion && user.role === 'EMPLOYEE' ? { title: 'Yêu cầu hỗ trợ từ Trợ lý AI', description: initialQuestion } : undefined);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -18,7 +18,7 @@ export default function Tickets({ token, user, onUnauthorized, initialQuestion =
   const [refreshRequired, setRefreshRequired] = useState(false);
   const [notice, setNotice] = useState('');
   const [reload, setReload] = useState(0);
-  const [filters, setFilters] = useState({ search: '', status: '', priority: '' });
+  const [filters, setFilters] = useState({ search: '', status: '', priority: '', quick: initialQuick });
   const heading = useRef(null);
   const lastOpened = useRef(null);
   const requestBusy = useRef(false);
@@ -45,7 +45,7 @@ export default function Tickets({ token, user, onUnauthorized, initialQuestion =
   }
   useEffect(() => {
     let active = true;
-    setLoading(true); setSelected(null); setCreating(Boolean(initialQuestion) && user.role === 'EMPLOYEE' && reload === 0); setError(''); setListFailed(false); setNotice('');
+    setLoading(true); setSelected(null); setCreating((Boolean(initialQuestion) || initialCreate) && user.role === 'EMPLOYEE' && reload === 0); setError(''); setListFailed(false); setNotice('');
     apiRequest('/tickets', { token }).then(data => {
       if (active) setTickets(readTicketList(data));
     }).catch(failure => {
@@ -142,12 +142,12 @@ export default function Tickets({ token, user, onUnauthorized, initialQuestion =
     {notice && <Alert tone="info">{notice}</Alert>}
     {busy && <LoadingState message="Đang xử lý yêu cầu…" />}
     {creating && employee ? <TicketForm initialValues={formInitial} busy={busy} onSubmit={createTicket} onCancel={back} /> : selected ?
-      <TicketDetail key={selected.id} ticket={selected} employee={employee} isOwner={employee && selected.created_by === user.id} onRespond={respond} busy={busy || refreshRequired} canAccept={canAccept} canManage={canManage} canProcess={canProcess} canPrioritize={canPrioritize} onChange={change} refreshRequired={refreshRequired}
+      <TicketDetail user={user} key={selected.id} ticket={selected} employee={employee} isOwner={employee && selected.created_by === user.id} onRespond={respond} busy={busy || refreshRequired} canAccept={canAccept} canManage={canManage} canProcess={canProcess} canPrioritize={canPrioritize} onChange={change} refreshRequired={refreshRequired}
         adminTools={user.role==='ADMIN'&&selected.status!=='CLOSED'?<TicketAdministration ticket={selected} token={token} onUnauthorized={onUnauthorized} busy={busy||refreshRequired}
           onAssign={assigneeId=>manage('assignment',{assigneeId,expectedAssigneeId:selected.assigned_to})}
           onRework={reason=>manage('admin-rework',{solutionId:selected.current_resolution.id,reason})}/>:null}/> :
       loading ? <LoadingState message="Đang tải danh sách yêu cầu…" /> : listFailed ?
         <EmptyState icon="info" title="Chưa thể tải danh sách" description="Hãy thử tải lại để xem các yêu cầu hỗ trợ."><Button disabled={busy} onClick={() => setReload(value => value + 1)}>Thử lại</Button></EmptyState> :
-        <TicketList tickets={tickets} employee={employee} busy={busy} filters={filters} onFilter={setFilters} onOpen={openTicket} />}
+        <TicketList user={user} tickets={tickets} employee={employee} busy={busy} filters={filters} onFilter={setFilters} onOpen={openTicket} />}
   </section>;
 }

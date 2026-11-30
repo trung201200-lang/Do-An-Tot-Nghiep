@@ -18,11 +18,12 @@ require('node:net').Socket.prototype.connect = () => { throw new Error('NETWORK_
 // Isolated process; never read or use the developer's real credentials.
 for (const key of Object.keys(process.env)) if (/KEY|SECRET|PASSWORD|TOKEN/.test(key)) delete process.env[key];
 delete process.env.RAG_PROVIDER;
-process.env.GEMINI_API_KEY = 'unit-test-placeholder-only';
-process.env.GEMINI_MODEL = 'gemini-3.5-flash-lite';
+process.env.OLLAMA_MODEL = 'fixture:local';
+process.env.OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
+process.env.OLLAMA_TIMEOUT_MS = '30000';
 
 const { createGenerationProvider } = require('../src/rag/generationProvider');
-const { createGeminiClient } = require('../src/rag/geminiClient');
+const { createOllamaClient } = require('../src/rag/ollamaClient');
 const { createRagService, answerQuestion } = require('../src/rag/generationService');
 const { fallback } = require('../src/rag/generationOutput');
 const { RagError } = require('../src/rag/generationSafety');
@@ -34,7 +35,7 @@ const valid = JSON.stringify({ answered: true, answer: quote, evidence: [quote] 
 function fixture({ rejectQuery = false, rows = [article] } = {}) {
   const state = { calls: 0, disposed: 0, prompts: [] };
   const pool = { async execute(sql) { assert.ok(sql.startsWith('SELECT ')); return [rows]; } };
-  const provider = { name: 'test-local', model: 'fixture-v1', async generate(prompt) {
+  const provider = { name: 'ollama', model: 'fixture-v1', async generate(prompt) {
     state.calls++; state.prompts.push(prompt); return { text: valid, usage: {} };
   } };
   const loadEmbedding = async () => ({ countTokens: () => 10,
@@ -45,16 +46,16 @@ function fixture({ rejectQuery = false, rows = [article] } = {}) {
 async function main() {
   let passed = 0;
   async function check(name, run) { await run(); passed++; console.log('PASS ' + name); }
-  await check('Default Gemini, lazy adapter initialization and cached client', async () => {
+  await check('Default Ollama, lazy adapter initialization and cached client', async () => {
     let initialized = 0, calls = 0;
-    const p = createGenerationProvider({ geminiFactory: () => { initialized++; return { generate: async () => { calls++; return { text: valid }; } }; } });
-    assert.equal(p.name, 'gemini'); assert.equal(p.model, config.MODEL); assert.equal(initialized, 0);
+    const p = createGenerationProvider({ ollamaFactory: () => { initialized++; return { generate: async () => { calls++; return { text: valid }; } }; } });
+    assert.equal(p.name, 'ollama'); assert.equal(p.model, 'fixture:local'); assert.equal(initialized, 0);
     await p.generate({}); await p.generate({}); assert.equal(initialized, 1); assert.equal(calls, 2);
   });
   await check('Backend env selection, unknown/empty provider rejected without SDK', () => {
-    process.env.RAG_PROVIDER = 'gemini'; assert.equal(createGenerationProvider().name, 'gemini');
-    for (const name of ['', 'unknown', 'Gemini', 'http://untrusted', null]) {
-      assert.throws(() => createGenerationProvider({ name, geminiFactory: () => { throw new Error('SDK_UNEXPECTED'); } }), e => e.code === 'GENERATION_PROVIDER_CONFIGURATION');
+    process.env.RAG_PROVIDER = 'ollama'; assert.equal(createGenerationProvider().name, 'ollama');
+    for (const name of ['', 'unknown', 'gemini', 'Gemini', 'OLLAMA', 'http://untrusted', null]) {
+      assert.throws(() => createGenerationProvider({ name, ollamaFactory: () => { throw new Error('HTTP_UNEXPECTED'); } }), e => e.code === 'GENERATION_PROVIDER_CONFIGURATION');
     }
     delete process.env.RAG_PROVIDER;
   });
@@ -64,8 +65,7 @@ async function main() {
     process.env.OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
     process.env.OLLAMA_TIMEOUT_MS = '30000';
     let calls = 0;
-    const provider = createGenerationProvider({ geminiFactory: () => { throw new Error('SDK_UNEXPECTED'); },
-      ollamaFactory: () => ({ async generate() { calls++; return { text: valid }; } }) });
+    const provider = createGenerationProvider({ ollamaFactory: () => ({ async generate() { calls++; return { text: valid }; } }) });
     assert.equal(provider.name, 'ollama'); assert.equal(calls, 0);
     await provider.generate({}); assert.equal(calls, 1);
     delete process.env.RAG_PROVIDER;
@@ -73,8 +73,8 @@ async function main() {
   await check('Service injection, actual provider trace, unchanged public response', async () => {
     const f = fixture(); const s = createRagService(f.pool, f);
     const r = await s.ask('Kiểm tra Wi-Fi?');
-    assert.equal(f.state.calls, 1); assert.equal(r.trace.provider, 'test-local'); assert.equal(r.trace.model, 'fixture-v1');
-    assert.equal(r.trace.providerCalled, true); assert.equal(r.trace.geminiCalled, false);
+    assert.equal(f.state.calls, 1); assert.equal(r.trace.provider, 'ollama'); assert.equal(r.trace.model, 'fixture-v1');
+    assert.equal(r.trace.providerCalled, true); assert.equal(r.trace.provider, 'ollama');
     assert.deepEqual(Object.keys(r.response).sort(), ['answer', 'answered', 'sources']);
     assert.equal(r.response.answer, quote); assert.equal(r.response.sources[0].code, article.code);
     assert.equal(JSON.parse(f.state.prompts[0].contents[0].parts[0].text).CONTEXT[0].content, quote);
@@ -83,7 +83,7 @@ async function main() {
   await check('Service threshold fallback never invokes provider', async () => {
     const f = fixture({ rejectQuery: true }); const s = createRagService(f.pool, f);
     const r = await s.ask('Ngoài KB'); assert.deepEqual(r.response, fallback());
-    assert.equal(f.state.calls, 0); assert.equal(r.trace.providerCalled, false); assert.equal(r.trace.geminiCalled, false); await s.dispose();
+    assert.equal(f.state.calls, 0); assert.equal(r.trace.providerCalled, false); assert.equal(r.trace.provider, 'ollama'); await s.dispose();
   });
   await check('Empty KB never invokes provider', async () => {
     const f = fixture({ rows: [] }); const s = createRagService(f.pool, f);
@@ -106,24 +106,21 @@ async function main() {
     for (const provider of [null, {}, { name: 'mock', generate() {} }])
       assert.throws(() => createRagService({}, { provider }), e => e.code === 'GENERATION_PROVIDER_CONFIGURATION');
   });
-  await check('Gemini SDK compatibility through factory and service (mock SDK)', async () => {
+  await check('Ollama HTTP compatibility through factory and service', async () => {
     const f = fixture(); let calls = 0;
-    const provider = createGenerationProvider({ geminiFactory: () => createGeminiClient({ clientFactory: options => {
-      assert.equal(options.httpOptions.retryOptions.attempts, 1);
-      return { models: { async generateContent(request) {
-        calls++; assert.equal(request.model, config.MODEL); assert.equal(request.config.responseMimeType, 'application/json');
-        assert.equal(request.config.maxOutputTokens, config.MAX_OUTPUT_TOKENS);
-        return { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: valid }] } }] };
-      } } };
+    const provider = createGenerationProvider({ ollamaFactory: options => createOllamaClient({ ...options, fetchImpl: async (url, request) => {
+      calls++; const body = JSON.parse(request.body);
+      assert.equal(body.model, 'fixture:local'); assert.equal(body.stream, false);
+      assert.equal(body.options.num_predict, config.MAX_OUTPUT_TOKENS);
+      return { ok: true, status: 200, json: async () => ({ done: true, message: { content: valid } }) };
     } }) });
-    const s = createRagService(f.pool, { ...f, provider }); const r = await s.ask('Hỏi');
-    assert.equal(calls, 1); assert.equal(r.trace.geminiCalled, true); assert.equal(r.trace.provider, 'gemini'); assert.equal(r.response.answered, true); await s.dispose();
+    const s = createRagService(f.pool, { ...f, provider }); const r = await s.ask('H?i');
+    assert.equal(calls, 1); assert.equal(r.trace.providerCalled, true); assert.equal(r.trace.provider, 'ollama'); assert.equal(r.response.answered, true); await s.dispose();
   });
-  await check('Default service fallback works without Gemini key', async () => {
-    delete process.env.GEMINI_API_KEY; const f = fixture({ rejectQuery: true });
+  await check('Default service fallback needs no API key', async () => {
+    const f = fixture({ rejectQuery: true });
     const s = createRagService(f.pool, { loadEmbedding: f.loadEmbedding });
     assert.deepEqual((await s.ask('Hỏi')).response, fallback()); await s.dispose();
-    process.env.GEMINI_API_KEY = 'unit-test-placeholder-only';
   });
   for (const file of ['stage5-2-logic.cjs', 'stage5-3-logic.cjs', 'stage5-4-logic.cjs', 'stage6-3-fixes.cjs']) {
     const rows = await require('./' + file).runLogic();

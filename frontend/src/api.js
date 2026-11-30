@@ -1,6 +1,6 @@
 const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000/api';
 
-export async function apiRequest(path, { token, method = 'GET', body, signal } = {}) {
+export async function apiRequest(path, { token, method = 'GET', body, signal, idempotencyKey } = {}) {
   let response;
   try {
     response = await fetch(`${API_URL}${path}`, {
@@ -9,6 +9,7 @@ export async function apiRequest(path, { token, method = 'GET', body, signal } =
       headers: {
         ...(body ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });

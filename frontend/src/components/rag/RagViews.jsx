@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../../api';
 import { Alert, Button, LoadingState } from '../ui';
 import { KnowledgeDetail } from '../knowledge/KnowledgeViews';
+import { formatAnswerBlocks } from './answerFormatting';
 import '../../styles/knowledge.css';
 
 export function RagAnswer({ result, articles, onOpenSource, onCreateTicket, busy }) {
@@ -17,11 +18,17 @@ export function RagAnswer({ result, articles, onOpenSource, onCreateTicket, busy
     finally { setCopying(false); }
   }
   return <>
-    <h3>{result.answered ? 'Hướng dẫn từ Kho kiến thức' : 'Chưa đủ thông tin trong Kho kiến thức'}</h3>
-    <p className="multiline rag-answer">{result.answer}</p>
+    <h3>{result.answered ? 'Hướng dẫn từ Kho kiến thức' : 'Chưa thể đưa ra hướng dẫn có căn cứ'}</h3>
+    <div className="rag-answer">{formatAnswerBlocks(result.answer).map((block, index) => {
+      if (block.type === 'paragraph') return <p key={index}>{block.text}</p>;
+      const List = block.type === 'ordered' ? 'ol' : 'ul';
+      return <List key={index} className="rag-answer-list" role="list" start={block.type === 'ordered' ? block.items[0].value : undefined}>
+        {block.items.map((item, itemIndex) => <li key={itemIndex} value={item.value}>{item.text}</li>)}
+      </List>;
+    })}</div>
     {result.answered && <section className="rag-reference-block" aria-label="Nguồn tham khảo"><h4>Nguồn tham khảo</h4><ul className="rag-sources">{result.sources.map((source, index) => {
       const article = articles.find(item => item.code === source.code);
-      return <li key={`${source.code}:${index}`}>{article ? <Button variant="secondary" className="rag-source-link" data-source-code={source.code} onClick={() => onOpenSource({ id: article.id, code: source.code })} aria-label={`Đọc nguồn ${source.code}: ${source.title}`}><strong>{source.code}</strong><span>{source.title}</span></Button> : <div className="rag-source-text"><strong>{source.code}</strong><span>{source.title}</span></div>}</li>;
+      return <li key={`${source.code}:${index}`}>{article ? <Button variant="secondary" className="rag-source-link" data-source-code={source.code} onClick={() => onOpenSource({ id: article.id, code: source.code })} aria-label={`Đọc nguồn ${source.code}: ${source.title}`}><strong>{source.code}</strong><span>{source.title}</span><small>Đọc tài liệu nguồn →</small></Button> : <div className="rag-source-text"><strong>{source.code}</strong><span>{source.title}</span></div>}</li>;
     })}</ul></section>}
     {!result.answered && onCreateTicket && <div className="rag-escalation"><p>Bộ phận IT có thể hỗ trợ thêm. Câu hỏi sẽ được điền sẵn vào form để bạn kiểm tra trước khi gửi.</p><Button className="rag-ticket-cta" disabled={busy} onClick={onCreateTicket}>Tạo yêu cầu hỗ trợ</Button></div>}
     <div className="rag-answer-tools"><Button variant="secondary" className="rag-copy" disabled={copying} onClick={copy}>{copying ? 'Đang sao chép…' : 'Sao chép câu trả lời'}</Button><span className="rag-copy-status" role="status" aria-live="polite">{copyStatus}</span></div>

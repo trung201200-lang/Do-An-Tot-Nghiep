@@ -1,0 +1,197 @@
+{
+  "scope": "Files related to Ticket workflow stages 1-4A in current worktree; shared files can include earlier edits; maintenance helper updated further in 4B.1.1.",
+  "groups": {
+    "backend": [
+      {
+        "path": "backend/package.json",
+        "sha256": "da078ee737f63f307df31b0c0a9bb7779e01e8d8252d2435def6f19a8cee7f29"
+      },
+      {
+        "path": "backend/src/app.js",
+        "sha256": "63aec1be0680cff7602da115f42168379d15327d871b45494c43019ea55b1947"
+      },
+      {
+        "path": "backend/src/controllers/ticketController.js",
+        "sha256": "bc5132a2c5167f81a68b6854856a4a761c211d660f29a16bc42004df9706f59e"
+      },
+      {
+        "path": "backend/src/middleware/errorMiddleware.js",
+        "sha256": "743f935ede6cb2e417af2d29a342a5846e5b820d8f4179afed317bdafdc7889c"
+      },
+      {
+        "path": "backend/src/models/ticketModel.js",
+        "sha256": "e34aaba9a49538fe2c4930d4dae57516410f7853920c6ce286172653246cd70f"
+      },
+      {
+        "path": "backend/src/models/ticketFeedbackModel.js",
+        "sha256": "9be728094f3fbfdc7de2d8601e05b476f4f43c6478f2aefd5d68f67e105db224"
+      },
+      {
+        "path": "backend/src/models/ticketAssignmentModel.js",
+        "sha256": "ceef52aaec9222814ab5ce57d4417b92aa97a847b84c6999b0e57f9ab9996bfd"
+      },
+      {
+        "path": "backend/src/models/notificationModel.js",
+        "sha256": "b415454e496b2496604abac5075c36902762f69bff4464fc22839837688c0ddd"
+      },
+      {
+        "path": "backend/src/routes/ticketRoutes.js",
+        "sha256": "bffb5e24f9408c97977fd4ce2a44fd001f763ec351a72099dea6fc6806c36706"
+      },
+      {
+        "path": "backend/src/routes/notificationRoutes.js",
+        "sha256": "e5a92ea24f6f637ee615966f28ad76a6ab34e6f5e3f7cd3464585846eaa0bc2d"
+      }
+    ],
+    "migrationAndTools": [
+      {
+        "path": "database/migrations/005_ticket_solutions.sql",
+        "sha256": "9af6bd53c0c05e8cf68f9f51ec499c85707536930e624325171e18b54ac0af67"
+      },
+      {
+        "path": "database/migrations/006_ticket_feedback.sql",
+        "sha256": "1381842b535a563802c96401cc4aa36fe37134a7178cd2485a85d91dd993cb01"
+      },
+      {
+        "path": "database/migrations/007_ticket_operations.sql",
+        "sha256": "c37e455bc8622459ef30ba499d166f770155da234928029d60387c5b64c56c1f"
+      },
+      {
+        "path": "backend/tools/ticket-stage1-database.cjs",
+        "sha256": "148962c80098a72edcc146ff094398f920e2d1d1f4cd54e389194152d7b4ca93"
+      },
+      {
+        "path": "backend/tools/migrate-ticket-solutions.cjs",
+        "sha256": "69e2df9cfa452922a2b1f0d03cd1118548885577deb1e101e1d685bfca41641c"
+      },
+      {
+        "path": "backend/tools/migrate-ticket-feedback.cjs",
+        "sha256": "0348f34ba27cff7324d9da5cb76414b764791bc7f3f440b411a3a5fb9ab0a9c9"
+      },
+      {
+        "path": "backend/tools/migrate-ticket-operations.cjs",
+        "sha256": "6a4e9858ab2ef20b7ae88153b5271b80ab890ab54c5bf92a3f6c0b702cd8e829"
+      }
+    ],
+    "backendTests": [
+      {
+        "path": "backend/tests/ticket-solutions-stage1.cjs",
+        "sha256": "e1d94059ea46797e6c3ae5d987dcf51d500ead4f76bcfcfade5a4a520b4abc2d"
+      },
+      {
+        "path": "backend/tests/ticket-feedback-stage2.cjs",
+        "sha256": "c4f8e34c290ab1aeb9605ab2b9271cd6ca658a801becc2f2d2b54ba8a200c82e"
+      },
+      {
+        "path": "backend/tests/ticket-operations-stage3.cjs",
+        "sha256": "3e7991004fed6eb49ca8dc791c1cd17909fe58ef2b48c17c879e65decf83b64d"
+      },
+      {
+        "path": "backend/tests/ticket-integration-stage4a.cjs",
+        "sha256": "fb35f9e0a96409843ff4478dd5515ae0fc5fa66a8db4115fe32122a95837e6f1"
+      }
+    ],
+    "frontend": [
+      {
+        "path": "frontend/package.json",
+        "sha256": "cc0505b53bff3bea61fd70f3c271d230cb3391f187735c1fc8804dd7e32d0cc9"
+      },
+      {
+        "path": "frontend/src/App.jsx",
+        "sha256": "98e492771d21741abb3a76a9bf9c0b2d106fd05fb5ccb23300ab99dae2563f49"
+      },
+      {
+        "path": "frontend/src/Tickets.jsx",
+        "sha256": "c9e78d8d4197ad2723d38888ed653c7442ac95e235894455b79bf5c807f9d1a7"
+      },
+      {
+        "path": "frontend/src/api.js",
+        "sha256": "ed53774f42cd99c9da98d7ccab34b4ffbec7341543c776ab53bdcfe8c2777538"
+      },
+      {
+        "path": "frontend/src/components/dashboard/dashboardData.js",
+        "sha256": "0e4e9617a62005bc767929d22b1726c598ddb41385d9aa4cfd3c6be6d3d183ba"
+      },
+      {
+        "path": "frontend/src/components/layout/AppShell.jsx",
+        "sha256": "79c47dc9fa7aac1d86a6dd01665283c94948ef47518a70d6551539e7359d10df"
+      },
+      {
+        "path": "frontend/src/components/layout/Notifications.jsx",
+        "sha256": "7a15669c7c18cd166b0c7f401c712d6e7d9242b125b0f667a49bdd48aa521830"
+      },
+      {
+        "path": "frontend/src/components/tickets/TicketViews.jsx",
+        "sha256": "3546f0d4ccc36e0ea65816d1769a20b198ede60f4731b346374c3f5ce7af10d2"
+      },
+      {
+        "path": "frontend/src/components/tickets/TicketAdministration.jsx",
+        "sha256": "cb9089285908cfa1a4ae6af7eee41e85c489e802382193f0c17cf2faaca73c51"
+      },
+      {
+        "path": "frontend/src/components/tickets/TicketFeedback.jsx",
+        "sha256": "f0cc2f33acdfe3068a71aff7d217bb5057cffa670a3d5c3da28a3156b787f14e"
+      },
+      {
+        "path": "frontend/src/components/tickets/TicketSolutionHistory.jsx",
+        "sha256": "9898d15272ffd3feda445f640e3e9e6a8270f59c076a9585dbe5f0535c4f0732"
+      },
+      {
+        "path": "frontend/src/components/tickets/ticketOrder.js",
+        "sha256": "d6554cdba1f598ff1a74a9bc7f442198c70744f521636370c3f99e118454b5a3"
+      },
+      {
+        "path": "frontend/src/pages/OverviewPage.jsx",
+        "sha256": "28b67eb2fc396184f0d2a8f208e58f9e24206dc149f0714731bb0768fc6bc8ea"
+      },
+      {
+        "path": "frontend/src/styles/tickets.css",
+        "sha256": "057a9c0d638c9042f0432b82c727570464cd309736e58f043938749c7aeaf449"
+      },
+      {
+        "path": "frontend/src/styles/notifications.css",
+        "sha256": "49f53782fb41b250b3476396a710ac6fc6b84fd373bb0366d9a638a36d8da286"
+      }
+    ],
+    "frontendTests": [
+      {
+        "path": "frontend/scripts/check-ui1.mjs",
+        "sha256": "1322d0ff1275967aa89f521a7f74591732cacb85238387c3c5e1f5fc6d4dcde5"
+      },
+      {
+        "path": "frontend/scripts/ticket-ui-checks.mjs",
+        "sha256": "2f27fc90ca5f2c776a57ef88ce5cf5247ca814d802ad191abfb55b4dacfc7bb6"
+      },
+      {
+        "path": "frontend/scripts/ticket-feedback-ui-checks.mjs",
+        "sha256": "d983a28040969440f74a92805eedd94f810897b36c424635daf35ad50183a86f"
+      },
+      {
+        "path": "frontend/scripts/ticket-operations-ui-checks.mjs",
+        "sha256": "766c63e6b86b1c2a69065d23abe5c56ac4952f39d0e8a7ab320c3451a0b0b06f"
+      },
+      {
+        "path": "frontend/scripts/ticket-integration-stage4a.mjs",
+        "sha256": "72e1705521fa4810a1829019326d5d102f6ab1ad07e7852c9874053692f3d5d9"
+      }
+    ],
+    "documentation": [
+      {
+        "path": "docs/ticket-solutions-stage1.md",
+        "sha256": "4d1d2924b1c169f6bc08b4be630f861752997c1b15fe6dc55dff7a36ff0ddbe9"
+      },
+      {
+        "path": "docs/ticket-feedback-stage2.md",
+        "sha256": "24f173349d28bb8a8cf9c2d9769fa3f1e622dbced7a638f04b932a52cd5a3944"
+      },
+      {
+        "path": "docs/ticket-operations-stage3.md",
+        "sha256": "afd29164520d1807d1432b4f9911d60f14bc461079e01fe62edb25b53d553a1c"
+      },
+      {
+        "path": "docs/ticket-integration-stage4a.md",
+        "sha256": "63680fe2cc132c38770ecef5cb9105229669ac4f578c42d29e3c4daba9f83a39"
+      }
+    ]
+  }
+}

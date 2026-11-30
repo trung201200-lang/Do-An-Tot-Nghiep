@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../ui/Icon';
 import { Button } from '../ui';
+import Notifications from './Notifications';
 
 export const roleNames = { EMPLOYEE: 'Nhân viên', IT: 'Nhân viên IT', ADMIN: 'Quản trị viên' };
 const navigation = [
@@ -15,7 +16,7 @@ export function Brand() {
   return <div className="brand"><span className="brand__mark"><Icon name="shield" size={25} /></span><span><strong>IT Helpdesk <span>AI</span></strong><small>Hệ thống hỗ trợ nội bộ</small></span></div>;
 }
 
-export default function AppShell({ user, section, onNavigate, onLogout, children }) {
+export default function AppShell({ user, token, section, onNavigate, onLogout, onUnauthorized, onOpenTicket, children }) {
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 900px)').matches);
   const [open, setOpen] = useState(false);
   const sidebar = useRef(null), menuButton = useRef(null), main = useRef(null);
@@ -75,7 +76,7 @@ export default function AppShell({ user, section, onNavigate, onLogout, children
     <div className="app-workspace" inert={mobile && open}>
       <header className="app-header">
         <div className="app-header__path"><Button variant="icon" className="mobile-menu" ref={menuButton} aria-label="Mở menu" aria-controls="app-sidebar" aria-expanded={open} onClick={() => setOpen(true)}><Icon name="menu" /></Button><span className="breadcrumb-parent">Không gian làm việc<span className="breadcrumb-divider">/</span></span><span>{current.label}</span></div>
-        <div className="header-account"><span className="account-role">{roleNames[user.role] || user.role}</span><span className="avatar avatar--light" title={user.name}>{initials}</span></div>
+        <div className="header-account">{['IT','ADMIN'].includes(user.role)&&<Notifications key={`${user.id}:${user.role}`} token={token} user={user} onUnauthorized={onUnauthorized} onOpenTicket={onOpenTicket}/>}<span className="account-role">{roleNames[user.role] || user.role}</span><span className="avatar avatar--light" title={user.name}>{initials}</span></div>
       </header>
       <main id="main-content" ref={main} tabIndex={-1} className="app-content">
         <div className="page-heading"><div><p className="eyebrow">Cổng hỗ trợ CNTT</p><h1>{current.label}</h1><p>{current.description}</p></div><span className="workspace-label"><Icon name="shield" size={17} /> Không gian nội bộ</span></div>

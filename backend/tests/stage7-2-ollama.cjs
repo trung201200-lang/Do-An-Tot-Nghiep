@@ -82,7 +82,7 @@ async function main() {
   await check('Service Ollama answer, evidence rejection, fallback and no Gemini on failure', async () => {
     const article = { id: 8, code: 'KB-000008', title: 'Wi-Fi', content: quote, status: 'PUBLISHED' };
     let calls = 0, rejectQuery = false, mode = 'valid';
-    const provider = createGenerationProvider({ name: 'ollama', geminiFactory: () => { throw new Error('GEMINI_FORBIDDEN'); },
+    const provider = createGenerationProvider({ name: 'ollama',
       ollamaFactory: options => createOllamaClient({ ...options, fetchImpl: async () => {
         calls++; if (mode === 'error') throw new Error('private error');
         return response(envelope(mode === 'badEvidence' ? JSON.stringify({ answered: true, answer: quote, evidence: ['Đoạn bịa không xuất hiện trong nguồn kiến thức.'] }) : valid));
@@ -91,10 +91,14 @@ async function main() {
       provider, loadEmbedding: async () => ({ countTokens: () => 10, dispose() {},
         embed: async text => Array.from({ length: 384 }, (_, i) => +(i === (rejectQuery && text.startsWith('query:') ? 1 : 0))) }),
     });
-    const r = await service.ask('Wi-Fi?'); assert.equal(r.trace.provider, 'ollama'); assert.equal(r.trace.geminiCalled, false);
+    const r = await service.ask('Wi-Fi?'); assert.equal(r.trace.provider, 'ollama'); assert.equal(r.trace.providerCalled, true);
     assert.equal(r.response.answer, quote); assert.deepEqual(Object.keys(r.response).sort(), ['answer', 'answered', 'sources']);
-    mode = 'badEvidence'; await assert.rejects(service.ask('Wi-Fi?'), e => e.code === 'OLLAMA_INVALID_EVIDENCE');
+    mode = 'badEvidence'; const rejected = await service.ask('Wi-Fi?');
+    assert.equal(rejected.response.answered, false); assert.deepEqual(rejected.response.sources, []);
+    assert.equal(rejected.trace.validationCode, 'OLLAMA_INVALID_EVIDENCE');
     mode = 'error'; await assert.rejects(service.ask('Wi-Fi?'), e => e.code === 'OLLAMA_UNAVAILABLE');
+    mode = 'valid'; const recovered = await service.ask('Wi-Fi?');
+    assert.equal(recovered.response.answered, true); assert.equal(recovered.trace.provider, 'ollama');
     const before = calls; rejectQuery = true; assert.equal((await service.ask('Ngoài KB')).response.answered, false); assert.equal(calls, before);
     await service.dispose();
   });

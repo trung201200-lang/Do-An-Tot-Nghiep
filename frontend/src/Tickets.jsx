@@ -3,12 +3,13 @@ import { apiRequest } from './api';
 import { readTicketList } from './responseData';
 import { Alert, Button, EmptyState, LoadingState } from './components/ui';
 import { TicketList, TicketForm, TicketDetail } from './components/tickets/TicketViews';
+import TicketAdministration from './components/tickets/TicketAdministration';
 import './styles/tickets.css';
 
-export default function Tickets({ token, user, onUnauthorized, initialQuestion = '' }) {
+export default function Tickets({ token, user, onUnauthorized, initialQuestion = '', initialTicketId, initialCreate = false, initialQuick = '' }) {
   const [tickets, setTickets] = useState([]);
   const [selected, setSelected] = useState(null);
-  const [creating, setCreating] = useState(Boolean(initialQuestion) && user.role === 'EMPLOYEE');
+  const [creating, setCreating] = useState((Boolean(initialQuestion) || initialCreate) && user.role === 'EMPLOYEE');
   const [formInitial, setFormInitial] = useState(() => initialQuestion && user.role === 'EMPLOYEE' ? { title: 'Yêu cầu hỗ trợ từ Trợ lý AI', description: initialQuestion } : undefined);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -17,13 +18,15 @@ export default function Tickets({ token, user, onUnauthorized, initialQuestion =
   const [refreshRequired, setRefreshRequired] = useState(false);
   const [notice, setNotice] = useState('');
   const [reload, setReload] = useState(0);
-  const [filters, setFilters] = useState({ search: '', status: '', priority: '' });
+  const [filters, setFilters] = useState({ search: '', status: '', priority: '', quick: initialQuick });
   const heading = useRef(null);
   const lastOpened = useRef(null);
   const requestBusy = useRef(false);
+  const feedbackKeys = useRef(new Map()); // Memory only; reuse a key after an uncertain network result.
   const employee = user.role === 'EMPLOYEE';
   const canManage = ['IT', 'ADMIN'].includes(user.role);
-  const canProcess = selected && canManage && (user.role === 'ADMIN' || selected.assigned_to === user.id);
+  const canProcess = selected && user.role === 'IT' && selected.assigned_to === user.id;
+  const canAccept = selected && user.role === 'IT' && (selected.assigned_to === null || selected.assigned_to === user.id);
   const canPrioritize = selected && canManage && selected.status !== 'CLOSED' && (user.role === 'ADMIN' || selected.assigned_to === null || selected.assigned_to === user.id);
 
   function handleError(failure) {
@@ -42,7 +45,7 @@ export default function Tickets({ token, user, onUnauthorized, initialQuestion =
   }
   useEffect(() => {
     let active = true;
-    setLoading(true); setSelected(null); setCreating(Boolean(initialQuestion) && user.role === 'EMPLOYEE' && reload === 0); setError(''); setListFailed(false); setNotice('');
+    setLoading(true); setSelected(null); setCreating((Boolean(initialQuestion) || initialCreate) && user.role === 'EMPLOYEE' && reload === 0); setError(''); setListFailed(false); setNotice('');
     apiRequest('/tickets', { token }).then(data => {
       if (active) setTickets(readTicketList(data));
     }).catch(failure => {
@@ -50,6 +53,8 @@ export default function Tickets({ token, user, onUnauthorized, initialQuestion =
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [token, user.role, reload]);
+  const openedNotification = useRef(false);
+  useEffect(()=>{if(initialTicketId&&!loading&&!listFailed&&!openedNotification.current){openedNotification.current=true;openTicket(initialTicketId);}},[initialTicketId,loading,listFailed]);
 
   // Move keyboard focus when switching screens, without stealing it on refresh.
   useEffect(() => { if (creating || selected) heading.current?.focus(); }, [creating, selected?.id]);
@@ -65,8 +70,8 @@ export default function Tickets({ token, user, onUnauthorized, initialQuestion =
   async function perform(work) {
     if (requestBusy.current) return;
     requestBusy.current = true; setBusy(true); setError(''); setNotice('');
-    try { await work(); }
-    catch (failure) { handleError(failure); }
+    try { await work(); return true; }
+    catch (failure) { handleError(failure); return false; }
     finally { requestBusy.current = false; setBusy(false); }
   }
   function openTicket(id) {
@@ -92,6 +97,33 @@ export default function Tickets({ token, user, onUnauthorized, initialQuestion =
       showTicket((await apiRequest(`/tickets/${selected.id}`, { token })).ticket);
     });
   }
+  function respond(action, reason) {
+    const solutionId = selected.current_resolution?.id;
+    const body = { solutionId, ...(action === 'rework' ? { reason } : {}) };
+    const signature = JSON.stringify([selected.id, action, body]);
+    return perform(async () => {
+      if (!feedbackKeys.current.has(signature)) feedbackKeys.current.set(signature, crypto.randomUUID());
+      try {
+        await apiRequest(`/tickets/${selected.id}/${action}`, { token, method: 'POST', body, idempotencyKey: feedbackKeys.current.get(signature) });
+      } catch (failure) {
+        if (failure.status === 409) setRefreshRequired(true);
+        throw failure;
+      }
+      setRefreshRequired(true);
+      setNotice(action === 'confirm' ? 'Đã xác nhận khắc phục. Yêu cầu đã hoàn tất.' : 'Đã gửi phản hồi để IT tiếp tục xử lý.');
+      showTicket((await apiRequest(`/tickets/${selected.id}`, { token })).ticket);
+    });
+  }
+  function manage(action, body) {
+    const signature=JSON.stringify([selected.id,action,body]);
+    return perform(async()=>{
+      if(!feedbackKeys.current.has(signature))feedbackKeys.current.set(signature,crypto.randomUUID());
+      try{await apiRequest(`/tickets/${selected.id}/${action}`,{token,method:action==='assignment'?'PATCH':'POST',body,idempotencyKey:feedbackKeys.current.get(signature)});}
+      catch(failure){if(failure.status===409)setRefreshRequired(true);throw failure;}
+      setRefreshRequired(true);setNotice(action==='assignment'?'Đã cập nhật người phụ trách.':'Đã gửi yêu cầu xử lý lại cho IT.');
+      showTicket((await apiRequest(`/tickets/${selected.id}`,{token})).ticket);
+    });
+  }
 
   return <section className="tickets ticket-page" aria-label="Yêu cầu hỗ trợ">
     <div className="ticket-page__heading">
@@ -110,9 +142,12 @@ export default function Tickets({ token, user, onUnauthorized, initialQuestion =
     {notice && <Alert tone="info">{notice}</Alert>}
     {busy && <LoadingState message="Đang xử lý yêu cầu…" />}
     {creating && employee ? <TicketForm initialValues={formInitial} busy={busy} onSubmit={createTicket} onCancel={back} /> : selected ?
-      <TicketDetail key={selected.id} ticket={selected} busy={busy || refreshRequired} canManage={canManage} canProcess={canProcess} canPrioritize={canPrioritize} onChange={change} refreshRequired={refreshRequired} /> :
+      <TicketDetail user={user} key={selected.id} ticket={selected} employee={employee} isOwner={employee && selected.created_by === user.id} onRespond={respond} busy={busy || refreshRequired} canAccept={canAccept} canManage={canManage} canProcess={canProcess} canPrioritize={canPrioritize} onChange={change} refreshRequired={refreshRequired}
+        adminTools={user.role==='ADMIN'&&selected.status!=='CLOSED'?<TicketAdministration ticket={selected} token={token} onUnauthorized={onUnauthorized} busy={busy||refreshRequired}
+          onAssign={assigneeId=>manage('assignment',{assigneeId,expectedAssigneeId:selected.assigned_to})}
+          onRework={reason=>manage('admin-rework',{solutionId:selected.current_resolution.id,reason})}/>:null}/> :
       loading ? <LoadingState message="Đang tải danh sách yêu cầu…" /> : listFailed ?
         <EmptyState icon="info" title="Chưa thể tải danh sách" description="Hãy thử tải lại để xem các yêu cầu hỗ trợ."><Button disabled={busy} onClick={() => setReload(value => value + 1)}>Thử lại</Button></EmptyState> :
-        <TicketList tickets={tickets} employee={employee} busy={busy} filters={filters} onFilter={setFilters} onOpen={openTicket} />}
+        <TicketList user={user} tickets={tickets} employee={employee} busy={busy} filters={filters} onFilter={setFilters} onOpen={openTicket} />}
   </section>;
 }

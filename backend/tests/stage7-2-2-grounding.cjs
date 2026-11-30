@@ -20,7 +20,7 @@ const { createOllamaClient } = require('../src/rag/ollamaClient');
 const { createGenerationProvider } = require('../src/rag/generationProvider');
 const { buildPrompt, INSTRUCTIONS, RESPONSE_SCHEMA } = require('../src/rag/generationPrompt');
 const { buildOllamaPrompt, OLLAMA_INSTRUCTIONS, OLLAMA_RESPONSE_SCHEMA } = require('../src/rag/ollamaPrompt');
-const { fallback } = require('../src/rag/generationOutput');
+const { fallback, normalizeOutput } = require('../src/rag/generationOutput');
 const question = 'Máy tính không kết nối được Wi-Fi văn phòng, hãy hướng dẫn cách xử lý.';
 const quote = 'Kiểm tra Wi-Fi đã bật và chế độ máy bay đã tắt.';
 const article = { id: 8, code: 'KB-000008', title: 'Không kết nối được Wi-Fi', content: quote, status: 'PUBLISHED' };
@@ -38,7 +38,7 @@ function fixture(output, name = 'ollama') {
 async function main() {
   let passed = 0;
   async function check(name, run) { await run(); passed++; console.log('PASS ' + name); }
-  await check('Separate Ollama instructions; identical question/context envelope and unchanged Gemini prompt', () => {
+  await check('Separate Ollama instructions; identical question/context envelope and unchanged shared envelope', () => {
     const before = buildPrompt(question, context), snapshot = JSON.stringify(before);
     const local = buildOllamaPrompt(question, context);
     assert.equal(before.systemInstruction, INSTRUCTIONS); assert.equal(local.systemInstruction, OLLAMA_INSTRUCTIONS);
@@ -54,11 +54,9 @@ async function main() {
     assert.equal(f.state.prompt.systemInstruction, OLLAMA_INSTRUCTIONS); assert.equal(f.state.calls, 1);
     assert.deepEqual(Object.keys(r.response).sort(), ['answer', 'answered', 'sources']);
   });
-  await check('Gemini service still sends the original instructions and data', async () => {
-    const f = fixture({ answered: true, answer: quote, evidence: [quote] }, 'gemini');
-    const r = await f.service.ask(question);
-    assert.equal(r.trace.geminiCalled, true);
-    assert.deepEqual(f.state.prompt, buildPrompt(question, context));
+  await check('Gemini injection is rejected before generation', () => {
+    assert.throws(() => fixture({ answered: true, answer: quote, evidence: [quote] }, 'gemini'),
+      e => e.code === 'GENERATION_PROVIDER_CONFIGURATION');
   });
   await check('Unsupported requested detail stays fallback even with high retrieval similarity', async () => {
     const f = fixture({ answered: false, answer: 'Nguồn không có địa chỉ DNS.', evidence: [] });
@@ -79,7 +77,11 @@ async function main() {
     ['short evidence', ['Wi-Fi']],
   ]) await check('Reject answered=true with ' + label, async () => {
     const f = fixture({ answered: true, answer: quote, evidence });
-    await assert.rejects(f.service.ask(question), e => e.code === 'OLLAMA_INVALID_EVIDENCE' && e.status === 502);
+    assert.throws(() => normalizeOutput(JSON.stringify({ answered: true, answer: quote, evidence }), context),
+      e => e.code === 'GENERATION_INVALID_EVIDENCE' && e.status === 502);
+    const r = await f.service.ask(question);
+    assert.equal(r.response.answered, false); assert.deepEqual(r.response.sources, []);
+    assert.equal(r.trace.reason, 'INVALID_EVIDENCE'); assert.deepEqual(r.trace.evidence, []);
   });
   await check('Low retrieval score still skips generation', async () => {
     const f = fixture({ answered: true, answer: quote, evidence: [quote] }); f.state.rejectQuery = true;
@@ -89,7 +91,7 @@ async function main() {
   await check('Ollama factory/HTTP forwards local prompt/schema and stable sampling; no Gemini', async () => {
     process.env.OLLAMA_MODEL = 'fixture:local';
     let calls = 0;
-    const provider = createGenerationProvider({ name: 'ollama', geminiFactory: forbidden,
+    const provider = createGenerationProvider({ name: 'ollama',
       ollamaFactory: options => createOllamaClient({ ...options, fetchImpl: async (url, options) => {
         calls++; const body = JSON.parse(options.body);
         assert.equal(body.messages[0].content, OLLAMA_INSTRUCTIONS); assert.deepEqual(body.format, OLLAMA_RESPONSE_SCHEMA);
@@ -99,12 +101,16 @@ async function main() {
       } }) });
     await provider.generate(buildOllamaPrompt(question, context)); assert.equal(calls, 1);
   });
-  await check('Local schema bounds do not mutate Gemini schema or force answered=true', () => {
+  await check('Local schema bounds do not mutate shared schema or force answered=true', () => {
     assert.deepEqual(RESPONSE_SCHEMA.properties.answer, { type: 'string' });
     assert.deepEqual(RESPONSE_SCHEMA.properties.evidence, { type: 'array', items: { type: 'string' } });
-    assert.deepEqual(OLLAMA_RESPONSE_SCHEMA.properties.answered, { type: 'boolean' });
-    assert.equal(OLLAMA_RESPONSE_SCHEMA.properties.evidence.maxItems, 3);
-    assert.equal(OLLAMA_RESPONSE_SCHEMA.properties.evidence.minItems, undefined);
+    const [supported, unsupported] = OLLAMA_RESPONSE_SCHEMA.anyOf;
+    assert.deepEqual(supported.properties.answered, { type: 'boolean', const: true });
+    assert.equal(supported.properties.evidence.maxItems, 3);
+    assert.equal(supported.properties.evidence.minItems, 1);
+    assert.deepEqual(unsupported.properties.answered, { type: 'boolean', const: false });
+    assert.equal(unsupported.properties.evidence.maxItems, 0);
+    assert.equal(unsupported.properties.evidence.minItems, 0);
   });
   console.log(`Stage 7.2.2: ${passed}/${passed} PASS; mock only, no network/database/model/report writes.`);
 }

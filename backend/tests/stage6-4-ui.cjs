@@ -1,3 +1,5 @@
+// Historical runner retained for provenance; use isolated frontend/e2e and test:unit instead.
+throw new Error('HISTORICAL_RUNNER_RETIRED: see docs/ollama-only-regression.md');
 // Supplemental final-demo UI checks. Real API/MySQL, read-only; no RAG request.
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');

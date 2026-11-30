@@ -15,6 +15,8 @@ export function createRagFixture(user) {
       if (wait) await new Promise(resolve => setTimeout(resolve, wait));
       if (status !== 200) return { status, body: { code, message: 'Lỗi giả lập không đưa thẳng vào giao diện.' } };
       if (mode === 'malformed') return { status: 200, body: { answered: true, answer: 'Sai schema giả lập', sources: [] } };
+      if (mode === 'invalid-evidence-fallback') return { status: 200, body: { answered: false,
+        answer: 'Chưa thể xác minh hướng dẫn từ Kho kiến thức cho câu hỏi này. Bạn có thể thử lại hoặc liên hệ bộ phận IT để được hỗ trợ.', sources: [] } };
       return { status: 200, body: mode === 'fallback' ? { answered: false, answer: 'Chưa đủ thông tin trong Kho kiến thức (giả lập).', sources: [] } : { answered: true, answer: fixture.answer, sources: [
         { code: 'KB-000008', title: fixture.article.title },
         { code: 'KB-999999', title: 'Nguồn không có trong danh sách được phép xem' },
@@ -70,7 +72,8 @@ export async function runRagChecks(ctx) {
     await statusIs('answered'); await settled(); fixture.wait = 0;
     assert.equal(requests().length, 1); assert.deepEqual(requests()[0].input, { question });
     assert.equal(await evaluate("document.querySelector('.rag-answer').textContent"), fixture.answer);
-    assert.equal(await evaluate("document.querySelector('.rag-answer').children.length"), 0);
+    assert.equal(await evaluate("document.querySelectorAll('.rag-answer ol > li').length"), 2);
+    assert.equal(await evaluate("document.querySelectorAll('.rag-answer img, .rag-answer script').length"), 0);
     assert.equal(await evaluate('Boolean(window.__unsafeRag)'), false);
     await screenshot('01-rag-answer-desktop');
   });
@@ -136,6 +139,49 @@ export async function runRagChecks(ctx) {
     assert.equal(await evaluate("document.querySelector('#ticket-description').value"), ''); assert.equal(ticketWrites().length, count);
     await nav('Trợ lý AI'); await waitFor('#rag-question'); fixture.reset();
   });
+  await check('Answer formatting preserves text and clipboard; inline steps, paragraphs and XSS stay safe', async () => {
+    const previousAnswer = fixture.answer;
+    try {
+      fixture.answer = 'Các bước: 1. Kiểm tra kết nối. 2. Thử lại.\n\nNếu vẫn lỗi, liên hệ IT.\nDòng bổ sung.\n<img src=x onerror="window.__unsafeRag=true"><svg onload="window.__unsafeRag=true"><script>window.__unsafeRag=true</script> [mở](javascript:alert(1))';
+      await ask('Kiểm tra định dạng'); await statusIs('answered'); await settled();
+      assert.equal(await evaluate(`document.querySelector('${last} .rag-answer').textContent`), fixture.answer);
+      assert.equal(await evaluate(`document.querySelectorAll('${last} .rag-answer ol > li').length`), 2);
+      assert.equal(await evaluate(`document.querySelectorAll('${last} .rag-answer img, ${last} .rag-answer svg, ${last} .rag-answer script, ${last} .rag-answer a').length`), 0);
+      assert.equal(await evaluate('Boolean(window.__unsafeRag)'), false);
+      const positions = await evaluate(`Array.from(document.querySelectorAll('${last} .rag-answer ol > li')).map(el=>el.getBoundingClientRect().top)`);
+      assert.ok(positions[1] > positions[0]);
+      await click(`${last} .rag-copy`); await until(() => evaluate('window.__copiedAnswer===' + JSON.stringify(fixture.answer)), 'Copy changed original text');
+      await screenshot('07-rag-formatted-desktop');
+      for (const width of [390, 320]) {
+        await send('Emulation.setDeviceMetricsOverride', { width, height: 844, mobile: true, deviceScaleFactor: 1 });
+        fixture.answer = '1. ' + 'Tiếng Việt 😀 '.repeat(180) + '\n2. ' + 'x'.repeat(1400) + '\n\n<script>window.__unsafeRag=true</script>';
+        await ask('Kiểm tra nội dung dài'); await statusIs('answered'); await settled(); await noOverflow();
+        assert.equal(await evaluate(`document.querySelector('${last} .rag-answer').textContent`), fixture.answer);
+        assert.equal(await evaluate(`document.querySelectorAll('${last} .rag-answer ol > li').length`), 2);
+        assert.equal(await evaluate('Boolean(window.__unsafeRag)'), false);
+        await screenshot('08-rag-formatted-' + width);
+      }
+    } finally {
+      fixture.answer = previousAnswer; fixture.reset();
+      await send('Emulation.clearDeviceMetricsOverride'); await reopen();
+    }
+  });
+  await check('Invalid printer evidence shows safe fallback and opens Ticket only for user review', async () => {
+    fixture.mode = 'invalid-evidence-fallback';
+    const question = 'Tôi không in được tài liệu trên máy in văn phòng. Tôi nên kiểm tra những gì?';
+    const count = ticketWrites().length;
+    await ask(question); await statusIs('fallback'); await settled();
+    assert.deepEqual(requests().at(-1).input, { question });
+    assert.equal(await evaluate(`document.querySelector('${last} h3').textContent`), 'Chưa thể đưa ra hướng dẫn có căn cứ');
+    assert.equal(await evaluate(`document.querySelector('${last} .rag-answer').textContent.includes('Chưa thể xác minh')`), true);
+    assert.equal(await evaluate(`!!document.querySelector('${last} .rag-sources')`), false);
+    assert.equal(await evaluate(`document.querySelector('${last}').textContent.includes('OLLAMA_INVALID_EVIDENCE')`), false);
+    await click(`${last} .rag-ticket-cta`); await waitFor('.ticket-form');
+    assert.equal(await evaluate("document.querySelector('#ticket-description').value"), question);
+    assert.equal(ticketWrites().length, count);
+    await button('Hủy'); await waitFor('#ticket-search'); assert.equal(ticketWrites().length, count);
+    await nav('Trợ lý AI'); await waitFor('#rag-question'); fixture.reset();
+  });
   await check('Network failure, HTTP timeout, provider failures and malformed response stay in their turns', async () => {
     const cases = [
       { mode: 'network', text: 'Không kết nối được' },
@@ -196,6 +242,8 @@ export async function runRagChecks(ctx) {
       assert.equal(await evaluate("!!document.querySelector('.rag-source-dialog .knowledge-management')"), false); await escape();
       fixture.mode = 'fallback'; await ask('Câu hỏi thiếu căn cứ'); await statusIs('fallback'); await settled();
       assert.equal(await evaluate("!!document.querySelector('.rag-ticket-cta')"), false);
+      fixture.mode = 'invalid-evidence-fallback'; await ask('Câu hỏi máy in chưa xác minh'); await statusIs('fallback'); await settled();
+      assert.equal(await evaluate("!!document.querySelector('.rag-ticket-cta')"), false);
     });
     if (role === 'IT') await logout();
   }
@@ -211,7 +259,7 @@ export async function runRagChecks(ctx) {
       if (width === 390) await screenshot('05-rag-answer-mobile');
       await click('[data-source-code="KB-000008"]'); await waitFor('.rag-source-dialog .kb-content'); await noOverflow();
       assert.equal(await evaluate("document.querySelector('.rag-source-dialog').scrollWidth <= document.querySelector('.rag-source-dialog').clientWidth"), true);
-      await escape(); fixture.mode = 'fallback'; await ask('Không có tài liệu phù hợp'); await statusIs('fallback'); await settled(); await noOverflow();
+      await escape(); fixture.mode = 'invalid-evidence-fallback'; await ask('Không xác minh được hướng dẫn máy in'); await statusIs('fallback'); await settled(); await noOverflow();
       if (width === 390) await screenshot('06-rag-fallback-mobile');
       fixture.mode = 'network'; await ask('Kiểm tra lỗi trên mobile'); await statusIs('error'); await settled(); await noOverflow();
     }

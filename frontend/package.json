@@ -4,17 +4,30 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:e2e": "playwright test",
+    "dev:test": "vite --config vite.test.config.mjs",
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test:ui1": "node scripts/check-ui1.mjs",
     "test:ui2": "node scripts/check-ui1.mjs --tickets",
+    "test:ticket-feedback": "node scripts/check-ui1.mjs --ticket-feedback",
+    "test:ticket-operations": "node scripts/check-ui1.mjs --ticket-operations",
     "test:ui3": "node scripts/check-ui1.mjs --knowledge",
     "test:ui4": "node scripts/check-ui1.mjs --rag",
+    "test:rag-format": "node --test scripts/answer-formatting.test.mjs",
+    "test:ticket-filters": "node --test scripts/ticket-final.test.mjs",
+    "test:ui:final": "npm run test:ui1 && npm run test:ui2 && npm run test:ticket-feedback && npm run test:ticket-operations && npm run test:ui3 && npm run test:ui4 && npm run test:ui5",
     "test:ui5": "node scripts/check-ui1.mjs --dashboard",
     "test:ui6": "node scripts/check-ui1.mjs --users",
     "test:ui7": "node scripts/check-ui1.mjs --audit"
   },
-  "dependencies": { "react": "^19.1.0", "react-dom": "^19.1.0" },
-  "devDependencies": { "vite": "^6.3.5" }
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "vite": "^6.3.5"
+  }
 }

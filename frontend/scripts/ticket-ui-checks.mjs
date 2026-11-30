@@ -3,7 +3,7 @@ export function createTicketFixture(user) {
   const base = { description: 'Sự cố giả lập để kiểm tra giao diện.\nKhông chứa dữ liệu thật.', created_by: 11, creator_name: 'Nhân viên kiểm thử', assigned_to: null, assignee_name: null, created_at: '2026-11-02T08:00:00Z', updated_at: '2026-11-02T09:00:00Z', solution: '', history: [] };
   const fixture = { rows: [], calls: [], listStatus: 200, detailStatus: 200, mutationStatus: 200, waitList: 0, waitMutation: 0, failDetailAfterMutation: false };
   fixture.reset = () => {
-    Object.assign(fixture, { listStatus: 200, detailStatus: 200, mutationStatus: 200, waitList: 0, waitMutation: 0, failDetailAfterMutation: false });
+    Object.assign(fixture, { listStatus: 200, detailStatus: 200, mutationStatus: 200, waitList: 0, waitMutation: 0, failDetailAfterMutation: false, loseFeedbackResponse: false, feedbackKeys: new Map() });
     fixture.rows = [
       { ...base, id: 101, code: 'TKT-000101', title: 'Không kết nối được Wi-Fi', priority: 'HIGH', status: 'NEW', history: [{ id: 1, old_status: null, new_status: 'NEW', actor_name: 'Nhân viên kiểm thử', created_at: base.created_at, note: 'Ticket được tạo (giả lập)' }] },
       { ...base, id: 102, code: 'TKT-000102', title: 'Máy in phòng họp', priority: 'MEDIUM', status: 'RECEIVED', assigned_to: 11, assignee_name: 'IT kiểm thử' },
@@ -15,7 +15,8 @@ export function createTicketFixture(user) {
   fixture.handle = async (route, request) => {
     const { method } = request;
     const input = request.postData ? JSON.parse(request.postData) : undefined;
-    fixture.calls.push({ route, method, input });
+    const key = Object.entries(request.headers || {}).find(([k]) => k.toLowerCase() === 'idempotency-key')?.[1];
+    fixture.calls.push({ route, method, input, key });
     const fail = status => ({ status, body: { message: 'Lỗi kiểm thử giả lập.' } });
     if (route === '/tickets' && method === 'GET') {
       if (fixture.waitList) await new Promise(resolve => setTimeout(resolve, fixture.waitList));
@@ -27,6 +28,22 @@ export function createTicketFixture(user) {
     }
     if (fixture.waitMutation) await new Promise(resolve => setTimeout(resolve, fixture.waitMutation));
     if (fixture.mutationStatus !== 200) return fail(fixture.mutationStatus);
+    if (method === 'POST' && /^\/tickets\/\d+\/(confirm|rework)$/.test(route)) {
+      const ticket = fixture.rows.find(row => row.id === Number(route.split('/')[2]));
+      if (user().role !== 'EMPLOYEE' || ticket.created_by !== user().id) return fail(403);
+      if (!key || !ticket.current_resolution || input.solutionId !== ticket.current_resolution.id) return fail(409);
+      const signature = JSON.stringify([route, input]);
+      if (fixture.feedbackKeys.has(key)) return fixture.feedbackKeys.get(key) === signature ? {status:200,body:{success:true,replayed:true}} : fail(409);
+      if (ticket.status !== 'RESOLVED') return fail(409);
+      const rework = route.endsWith('/rework');
+      if (rework && !input.reason?.trim()) return fail(400);
+      ticket.status = rework ? 'IN_PROGRESS' : 'CLOSED'; ticket.needs_rework = rework;
+      ticket.history = [...ticket.history, {id:Date.now(),actor_name:user().name,old_status:'RESOLVED',new_status:ticket.status,created_at:base.updated_at,note:rework?'Nhân viên báo vẫn còn lỗi.':'Nhân viên xác nhận đã khắc phục.',feedback_reason:input.reason||null}];
+      fixture.feedbackKeys.set(key, signature);
+      if (fixture.failDetailAfterMutation) fixture.detailStatus=503;
+      if (fixture.loseFeedbackResponse) { fixture.loseFeedbackResponse=false; return {networkError:true}; }
+      return {status:200,body:{success:true,replayed:false}};
+    }
     if (method === 'POST' && route === '/tickets') {
       if (user().role !== 'EMPLOYEE') throw new Error('Unauthorized create in UI test');
       if (Object.keys(input).sort().join(',') !== 'description,title') throw new Error('Unexpected create fields');
@@ -41,7 +58,7 @@ export function createTicketFixture(user) {
       const ticket = fixture.rows.find(row => row.id === Number(route.split('/')[2]));
       const old = ticket.status;
       if (route.endsWith('/accept')) {
-        if (ticket.status !== 'NEW' || Object.keys(input).length) throw new Error('Invalid accept');
+        if (user().role!=='IT'||(ticket.assigned_to!==null&&ticket.assigned_to!==user().id)||ticket.status !== 'NEW' || Object.keys(input).length) throw new Error('Invalid accept');
         ticket.status = 'RECEIVED'; ticket.assigned_to = user().id; ticket.assignee_name = user().name;
       } else {
         if (ticket.status === 'CLOSED' || (user().role === 'IT' && ticket.assigned_to !== null && ticket.assigned_to !== user().id)) throw new Error('Invalid permission');
@@ -49,10 +66,12 @@ export function createTicketFixture(user) {
           if (Object.keys(input).join(',') !== 'priority' || !['LOW', 'MEDIUM', 'HIGH'].includes(input.priority)) throw new Error('Invalid priority');
           ticket.priority = input.priority;
         } else {
-          const transitions = { RECEIVED: ['IN_PROGRESS'], IN_PROGRESS: ['RESOLVED'], RESOLVED: ['IN_PROGRESS', 'CLOSED'] };
+          const transitions = { RECEIVED: ['IN_PROGRESS'], IN_PROGRESS: ['RESOLVED'] };
           if (!transitions[ticket.status]?.includes(input.status) || (user().role === 'IT' && ticket.assigned_to !== user().id)) throw new Error('Invalid transition');
           if (input.status === 'RESOLVED' && (!input.solution?.trim() || input.solution.length > 4000)) throw new Error('Invalid solution');
+          if (input.status === 'RESOLVED' && user().role !== 'IT') throw new Error('Only IT submits solutions');
           Object.assign(ticket, input);
+          if (input.status === 'RESOLVED') ticket.current_resolution = { id:Date.now(), version:(ticket.current_resolution?.version||0)+1, content:input.solution, source:'IT_SUBMISSION' };
         }
       }
       if (old !== ticket.status) ticket.history.push({ id: Date.now(), old_status: old, new_status: ticket.status, actor_name: user().name, created_at: base.updated_at, note: 'Cập nhật giả lập' });
@@ -161,17 +180,14 @@ export async function runTicketChecks(ctx) {
     await button('Bắt đầu xử lý'); await detailStatus('IN_PROGRESS'); await settled();
     assert.deepEqual(writes().at(-1).input, { status: 'IN_PROGRESS' });
   });
-  await check('Solution validation and resolve, reopen, resolve, close transitions', async () => {
+  await check('Solution validation and resolve; IT waits for owner confirmation', async () => {
     const count = writes().length; await fill('#ticket-solution', '   '); await button('Đánh dấu đã giải quyết'); await waitFor('#ticket-solution-error'); assert.equal(writes().length, count);
     await fill('#ticket-solution', 'x'.repeat(4001)); await button('Đánh dấu đã giải quyết'); await waitFor('#ticket-solution-error'); assert.equal(writes().length, count);
     await fill('#ticket-solution', '  Đã kiểm tra kết nối (giả lập).  '); await button('Đánh dấu đã giải quyết'); await detailStatus('RESOLVED'); await settled();
     assert.deepEqual(writes().at(-1).input, { status: 'RESOLVED', solution: 'Đã kiểm tra kết nối (giả lập).' });
-    await button('Xử lý lại'); await detailStatus('IN_PROGRESS'); await settled();
-    await fill('#ticket-solution', 'Giải pháp cập nhật (giả lập).'); await button('Đánh dấu đã giải quyết'); await detailStatus('RESOLVED'); await settled();
+    assert.equal(await hasButton('Xử lý lại'), false); assert.equal(await hasButton('Đóng Ticket'), false);
     await screenshot('03-ticket-detail-timeline');
-    await button('Đóng Ticket'); await detailStatus('CLOSED'); await settled();
-    assert.equal(await evaluate("!!document.querySelector('.ticket-processing')"), false);
-    assert.equal(await evaluate("document.querySelectorAll('.ticket-timeline li').length"), 7); await back();
+    assert.equal(await evaluate("document.querySelectorAll('.ticket-timeline li').length"), 4); await back();
   });
   await check('Conflict error remains visible without changing detail', async () => {
     await open(102); fixture.mutationStatus = 409; await button('Bắt đầu xử lý'); await waitFor('.tickets [role="alert"]'); await settled(); await detailStatus('RECEIVED');
@@ -184,9 +200,10 @@ export async function runTicketChecks(ctx) {
     assert.equal(await evaluate("document.querySelector('#ticket-solution').disabled"), false); await logout();
   });
   setRole('ADMIN'); fixture.reset(); await login(); await nav('Yêu cầu hỗ trợ'); await waitRows(4);
-  await check('Admin can process another assignee; cannot create or mutate closed ticket', async () => {
-    assert.equal(await hasButton('Tạo yêu cầu'), false); await open(103); await waitFor('#ticket-solution'); await waitFor('#ticket-priority');
-    await fill('#ticket-solution', 'Giải pháp của quản trị viên (giả lập).'); await button('Đánh dấu đã giải quyết'); await detailStatus('RESOLVED'); await settled();
+  await check('Admin can prioritize but cannot submit solutions; closed ticket readonly', async () => {
+    assert.equal(await hasButton('Tạo yêu cầu'), false); await open(103); await waitFor('#ticket-priority');
+    assert.equal(await evaluate("!!document.querySelector('#ticket-solution')"), false);
+    await select('ticket-priority','MEDIUM'); await button('Lưu độ ưu tiên'); await settled();
     await back(); await open(104); assert.equal(await evaluate("!!document.querySelector('.ticket-processing')"), false); await back();
     assert.equal(writes().some(call => /delete|assign/.test(call.route)), false);
   });

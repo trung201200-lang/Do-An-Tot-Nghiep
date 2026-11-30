@@ -1,3 +1,5 @@
+// Historical runner retained for provenance; use isolated frontend/e2e and test:unit instead.
+throw new Error('HISTORICAL_RUNNER_RETIRED: see docs/ollama-only-regression.md');
 const assert=require('node:assert/strict');
 const express=require('express');
 const {createRagRouter}=require('../src/routes/ragRoutes');

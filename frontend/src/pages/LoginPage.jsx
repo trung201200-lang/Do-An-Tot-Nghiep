@@ -13,8 +13,9 @@ export default function LoginPage({ email, password, onEmailChange, onPasswordCh
       </div>
       <p className="login-story__footer">Dành cho nhân viên và bộ phận CNTT</p>
     </section>
-    <section className="login-panel">
-      <div className="login-card"><span className="login-lock"><Icon name="shield" size={29} /></span><p className="eyebrow">Chào mừng trở lại</p><h1>Đăng nhập</h1><p className="login-intro">Sử dụng tài khoản nội bộ để truy cập hệ thống hỗ trợ CNTT.</p>
+    <section className="login-panel" aria-labelledby="login-title">
+      <div className="login-card">
+        <header className="login-card__heading"><span className="login-lock"><Icon name="shield" size={25} /></span><p className="eyebrow">Chào mừng trở lại</p><h1 id="login-title">Đăng nhập</h1><p className="login-intro">Sử dụng tài khoản nội bộ để truy cập hệ thống hỗ trợ CNTT.</p></header>
         <form onSubmit={onSubmit} aria-busy={submitting}>
           {error && <Alert>{error}</Alert>}
           <label htmlFor="email">Email</label><input id="email" name="email" type="email" autoComplete="username" required maxLength={254} placeholder="Nhập email của bạn" value={email} onChange={event => onEmailChange(event.target.value)} disabled={submitting} />

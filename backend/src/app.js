@@ -10,6 +10,7 @@ app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/users', require('./routes/userRoutes'));
 app.use('/api/test', require('./routes/testRoutes'));
 app.use('/api/tickets', require('./routes/ticketRoutes'));
+app.use('/api/notifications', require('./routes/notificationRoutes'));
 app.use('/api/knowledge', require('./routes/knowledgeArticleRoutes'));
 app.use('/api/rag', require('./routes/ragRoutes'));
 

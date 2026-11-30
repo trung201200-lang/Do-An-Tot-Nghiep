@@ -1,3 +1,5 @@
+// Historical runner retained for provenance; use isolated frontend/e2e and test:unit instead.
+throw new Error('HISTORICAL_RUNNER_RETIRED: see docs/ollama-only-regression.md');
 // GĐ6.2: browser -> API -> MySQL thật; chỉ provider Gemini và ca UI lỗi ghi rõ MOCK.
 // Chạy: node tests/stage6-2-e2e.cjs (trong backend). Không sửa source hoặc dữ liệu gốc.
 const assert = require('node:assert/strict');

@@ -1,3 +1,5 @@
+// Historical runner retained for provenance; use isolated frontend/e2e and test:unit instead.
+throw new Error('HISTORICAL_RUNNER_RETIRED: see docs/ollama-only-regression.md');
 // GĐ6.3 integration: MySQL/API/browser thật, không Gemini thật; bảo toàn dữ liệu/báo cáo gốc.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {spawn,execFileSync}=require('node:child_process');

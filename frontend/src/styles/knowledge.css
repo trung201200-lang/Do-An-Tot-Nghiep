@@ -75,3 +75,4 @@
 .knowledge-reading {max-width:82ch;}.kb-content {line-height:1.85;font-size:15px;overflow-wrap:anywhere;}
 .knowledge-article-heading {border-bottom:1px solid var(--border);padding-bottom:20px;margin-bottom:24px;}
 @media(max-width:600px){.knowledge-reading {max-width:100%;}.kb-content {font-size:14px;}}
+.kb-snippet {white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-muted);line-height:1.7;}

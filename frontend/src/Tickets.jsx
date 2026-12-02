@@ -6,7 +6,7 @@ import { TicketList, TicketForm, TicketDetail } from './components/tickets/Ticke
 import TicketAdministration from './components/tickets/TicketAdministration';
 import './styles/tickets.css';
 
-export default function Tickets({ token, user, onUnauthorized, initialQuestion = '', initialTicketId, initialCreate = false, initialQuick = '' }) {
+export default function Tickets({ token, user, onUnauthorized, initialQuestion = '', initialTicketId, initialCreate = false, initialQuick = '', initialFilters = {} }) {
   const [tickets, setTickets] = useState([]);
   const [selected, setSelected] = useState(null);
   const [creating, setCreating] = useState((Boolean(initialQuestion) || initialCreate) && user.role === 'EMPLOYEE');
@@ -18,7 +18,7 @@ export default function Tickets({ token, user, onUnauthorized, initialQuestion =
   const [refreshRequired, setRefreshRequired] = useState(false);
   const [notice, setNotice] = useState('');
   const [reload, setReload] = useState(0);
-  const [filters, setFilters] = useState({ search: '', status: '', priority: '', quick: initialQuick });
+  const [filters, setFilters] = useState({ search: '', status: '', priority: '', quick: initialQuick, ...initialFilters });
   const heading = useRef(null);
   const lastOpened = useRef(null);
   const requestBusy = useRef(false);
@@ -78,6 +78,16 @@ export default function Tickets({ token, user, onUnauthorized, initialQuestion =
     lastOpened.current = id;
     return perform(async () => showTicket((await apiRequest(`/tickets/${id}`, { token })).ticket));
   }
+  function exportCsv() {
+    return perform(async () => {
+      const query = new URLSearchParams(Object.entries(filters).filter(([,value])=>value!=='' && value!==undefined));
+      const blob = await apiRequest(`/tickets/export.csv?${query}`, {token,download:true});
+      const url = URL.createObjectURL(blob), link = document.createElement('a');
+      link.href=url; link.download='tickets.csv'; document.body.appendChild(link); link.click(); link.remove();
+      window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+      setNotice('Đã tải CSV theo bộ lọc và phạm vi quyền xuất báo cáo.');
+    });
+  }
   function createTicket(body) {
     return perform(async () => {
       const data = await apiRequest('/tickets', { token, method: 'POST', body });
@@ -133,6 +143,7 @@ export default function Tickets({ token, user, onUnauthorized, initialQuestion =
         <p>{creating ? 'Mô tả sự cố để bộ phận IT có thể hỗ trợ bạn.' : selected ? 'Theo dõi thông tin và tiến trình xử lý yêu cầu.' : employee ? 'Gửi sự cố và theo dõi tiến trình hỗ trợ từ bộ phận IT.' : 'Theo dõi, tiếp nhận và xử lý các yêu cầu hỗ trợ.'}</p>
       </div>
       {!selected && !creating && <div className="actions">
+        <Button variant="secondary" disabled={busy || loading || listFailed} onClick={exportCsv}>Xuất CSV</Button>
         <Button variant="secondary" disabled={busy || loading} onClick={() => setReload(value => value + 1)}>Làm mới danh sách</Button>
         {employee && <Button disabled={busy || loading} onClick={() => { setFormInitial(undefined); setCreating(true); setError(''); setNotice(''); }}>Tạo yêu cầu</Button>}
       </div>}
@@ -140,6 +151,7 @@ export default function Tickets({ token, user, onUnauthorized, initialQuestion =
     </div>
     {error && <Alert>{error}</Alert>}
     {notice && <Alert tone="info">{notice}</Alert>}
+    {!selected && !creating && <p className="ticket-muted">CSV: {employee ? 'chỉ yêu cầu của bạn' : user.role==='IT' ? 'chỉ Ticket bạn phụ trách' : 'toàn bộ kết quả theo bộ lọc'}, tối đa 5.000 dòng. Không bao gồm nội dung xử lý nội bộ.</p>}
     {busy && <LoadingState message="Đang xử lý yêu cầu…" />}
     {creating && employee ? <TicketForm initialValues={formInitial} busy={busy} onSubmit={createTicket} onCancel={back} /> : selected ?
       <TicketDetail user={user} key={selected.id} ticket={selected} employee={employee} isOwner={employee && selected.created_by === user.id} onRespond={respond} busy={busy || refreshRequired} canAccept={canAccept} canManage={canManage} canProcess={canProcess} canPrioritize={canPrioritize} onChange={change} refreshRequired={refreshRequired}

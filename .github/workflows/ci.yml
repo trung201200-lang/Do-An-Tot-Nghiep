@@ -2,7 +2,7 @@ name: Helpdesk checks
 
 on:
   push:
-    branches: [main, feature/local-rag]
+    branches: [main, feature/local-rag, feature/product-enhancement]
   pull_request:
   workflow_dispatch:
 
@@ -82,6 +82,7 @@ jobs:
           path: |
             frontend/.cache/final-e2e-results.json
             frontend/.cache/main-integrity-result.json
+            backend/.cache/product-mvp-mysql-*.json
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 7

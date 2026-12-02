@@ -6,6 +6,7 @@ const tickets = require('../controllers/ticketController');
 router.use(authenticate, authorizeRoles('EMPLOYEE', 'IT', 'ADMIN'));
 router.post('/', authorizeRoles('EMPLOYEE'), tickets.create);
 router.get('/', tickets.list);
+router.get('/export.csv', require('../controllers/ticketExportController').exportCsv);
 router.get('/assignees', authorizeRoles('ADMIN'), tickets.assignees);
 router.get('/:id', tickets.detail);
 router.post('/:id/confirm', authorizeRoles('EMPLOYEE'), tickets.confirm);

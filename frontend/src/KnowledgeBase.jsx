@@ -3,6 +3,7 @@ import { apiRequest } from './api';
 import { readKnowledgeList } from './responseData';
 import { Alert, Button, EmptyState, LoadingState } from './components/ui';
 import ConfirmDialog from './components/ui/ConfirmDialog';
+import KnowledgeSearchResults from './components/knowledge/KnowledgeSearchResults';
 import { KnowledgeList, KnowledgeDetail, KnowledgeForm, transitions, validateArticle } from './components/knowledge/KnowledgeViews';
 import './styles/knowledge.css';
 
@@ -11,6 +12,7 @@ export default function KnowledgeBase({ token, user, onUnauthorized }) {
   const [selected, setSelected] = useState(null);
   const [mode, setMode] = useState('list');
   const [query, setQuery] = useState('');
+  const [searchRequest,setSearchRequest] = useState(null);
   const [statusFilter, setStatusFilter] = useState('');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
@@ -140,7 +142,7 @@ export default function KnowledgeBase({ token, user, onUnauthorized }) {
     {busy && <LoadingState message="Đang xử lý bài viết…" />}
     {mode === 'list' && (loading ? <LoadingState message="Đang tải kho kiến thức…" /> : listFailed ?
       <EmptyState icon="info" title="Chưa thể tải kho kiến thức" description="Vui lòng thử lại để xem danh sách bài viết."><Button onClick={() => setReload(value => value + 1)} disabled={busy}>Thử lại</Button></EmptyState> :
-      <KnowledgeList articles={articles} canManage={canManage} query={query} onQuery={setQuery} status={statusFilter} onStatus={setStatusFilter} busy={busy} onOpen={openArticle} />)}
+      <KnowledgeList articles={articles} canManage={canManage} query={query} onQuery={value=>{setQuery(value);setSearchRequest(null);}} status={statusFilter} onStatus={value=>{setStatusFilter(value);setSearchRequest(null);}} busy={busy} onOpen={openArticle} onSearch={()=>setSearchRequest({query:query.trim(),status:statusFilter,key:Date.now()})} searchResults={searchRequest?<KnowledgeSearchResults key={searchRequest.key} query={searchRequest.query} status={searchRequest.status} token={token} canManage={canManage} onUnauthorized={onUnauthorized} onOpen={openArticle} busy={busy}/>:null} />)}
     {mode === 'detail' && selected && <KnowledgeDetail article={selected} canManage={canManage} busy={busy} onEdit={() => startForm(true)} onStatus={askStatusChange} />}
     {canManage && inForm && <KnowledgeForm editing={mode === 'edit'} status={selected?.status} title={title} content={content} errors={errors} busy={busy} onTitle={value => { setTitle(value); setErrors(previous => ({ ...previous, title: '' })); }} onContent={value => { setContent(value); setErrors(previous => ({ ...previous, content: '' })); }} onSubmit={save} onCancel={cancelForm} />}
     {confirmation && <ConfirmDialog title={confirmation.title} description={confirmation.description} confirmLabel={confirmation.confirmLabel} cancelLabel={confirmation.cancelLabel} onCancel={() => setConfirmation(null)} onConfirm={() => { const action = confirmation.action; setConfirmation(null); action(); }} />}

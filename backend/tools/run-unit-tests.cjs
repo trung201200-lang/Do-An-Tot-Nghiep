@@ -3,7 +3,7 @@ const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const suites = ['ollama-only.cjs','stage7-1-providers.cjs','stage7-2-ollama.cjs','rag-diagnostics.cjs',
   'stage7-2-2-grounding.cjs','rag-printer-evidence.cjs','rag-source-attribution.cjs',
-  'ticket-deployment-unit.cjs','acceptance-tools-unit.cjs'];
+  'ticket-deployment-unit.cjs','acceptance-tools-unit.cjs','product-mvp.cjs'];
 let failed = false;
 for (const name of suites) {
   const r = spawnSync(process.execPath, [path.join(__dirname, '../tests', name)], { encoding:'utf8', windowsHide:true, timeout:120000 });

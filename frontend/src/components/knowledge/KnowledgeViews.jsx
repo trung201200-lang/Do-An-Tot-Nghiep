@@ -19,7 +19,7 @@ export function validateArticle(body) {
   return errors;
 }
 
-export function KnowledgeList({ articles, canManage, query, onQuery, status, onStatus, busy, onOpen }) {
+export function KnowledgeList({ articles, canManage, query, onQuery, status, onStatus, busy, onOpen, onSearch, searchResults }) {
   // Backend enforces the same visibility; this also avoids rendering a stale non-published row for employees.
   const available = articles.filter(article => canManage || article.status === 'PUBLISHED');
   const keyword = query.trim().toLocaleLowerCase('vi-VN');
@@ -31,7 +31,9 @@ export function KnowledgeList({ articles, canManage, query, onQuery, status, onS
       <div className="knowledge-search"><label htmlFor="kb-search">Tìm theo mã hoặc tiêu đề</label><input id="kb-search" type="search" placeholder="Nhập mã KB hoặc tiêu đề bài viết…" value={query} onChange={event => onQuery(event.target.value)} aria-describedby="kb-search-hint" /><p id="kb-search-hint">Tìm kiếm trong danh sách bài viết bạn được phép xem.</p></div>
       {canManage && <div><label htmlFor="kb-status-filter">Trạng thái bài viết</label><select id="kb-status-filter" value={status} onChange={event => onStatus(event.target.value)}><option value="">Tất cả trạng thái</option>{Object.entries(statusNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>}
       {filtered && <Button variant="secondary" onClick={clear}>Xóa bộ lọc</Button>}
+      {onSearch && <Button disabled={!query.trim()||busy} onClick={onSearch}>Tìm cả nội dung</Button>}
     </div>
+    {searchResults || <>
     <p className="knowledge-count" role="status" aria-live="polite">Hiển thị <strong>{visible.length}</strong> / {available.length} bài viết{!canManage && ' đã xuất bản'}</p>
     {!available.length ? <EmptyState icon="book" title="Chưa có bài viết" description={canManage ? 'Chọn “Tạo bài viết” để bổ sung hướng dẫn vào Kho kiến thức.' : 'Các hướng dẫn sẽ xuất hiện tại đây sau khi được xuất bản.'} /> : !visible.length ?
       <EmptyState icon="book" title="Không tìm thấy bài viết phù hợp" description="Thử tìm theo mã, tiêu đề khác hoặc xóa bộ lọc."><Button variant="secondary" onClick={clear}>Xóa bộ lọc</Button></EmptyState> :
@@ -42,6 +44,7 @@ export function KnowledgeList({ articles, canManage, query, onQuery, status, onS
           <div className="kb-meta"><span>Cập nhật: {date(article.updated_at)}</span>{canManage && <><span>Người tạo: {article.creator_name}</span><span>Người cập nhật: {article.updater_name || 'Chưa có'}</span></>}</div>
         </div>
       </li>)}</ul>}
+    </>}
   </>;
 }
 

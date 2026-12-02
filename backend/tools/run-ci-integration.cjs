@@ -29,6 +29,8 @@ async function run() {
     ensure(docker.status===0,'CI_MYSQL_START_FAILED');started=true;
     await ready(async()=>{let c;try{c=await mysql.createConnection({host:env.DB_HOST,port:Number(env.DB_PORT),user:env.DB_USER,password:env.DB_PASSWORD});await c.query('SELECT 1');return true;}finally{if(c)await c.end();}});
     await prepare(env);
+    const mvp=spawnSync(process.execPath,[path.join(__dirname,'acceptance-server.cjs'),'--verify-mvp',env.DB_NAME],{cwd:path.join(root,'backend'),env,stdio:'inherit',timeout:120000});
+    ensure(mvp.status===0,'MVP_MYSQL_FAILED');
     children.push(spawn(process.execPath,[path.join(__dirname,'acceptance-server.cjs'),'--database',env.DB_NAME],{cwd:path.join(root,'backend'),env,stdio:'ignore'}));
     children.push(spawn(process.execPath,['node_modules/vite/bin/vite.js','--config','vite.test.config.mjs'],{cwd:path.join(root,'frontend'),env,stdio:'ignore'}));
     await ready(async()=> (await fetch('http://127.0.0.1:5001/api/health/db',{signal:AbortSignal.timeout(2000)})).ok);

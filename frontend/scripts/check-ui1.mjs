@@ -7,6 +7,7 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { runMvpChecks } from './product-mvp-ui-checks.mjs';
 import { createTicketFixture, runTicketChecks } from './ticket-ui-checks.mjs';
 import { runFeedbackChecks } from './ticket-feedback-ui-checks.mjs';
 import { createOperationsFixture, runOperationsChecks } from './ticket-operations-ui-checks.mjs';
@@ -17,6 +18,7 @@ import { createUsersFixture, runUsersChecks } from './users-ui-checks.mjs';
 import { createAuditFixture, runAuditChecks } from './audit-ui-checks.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const mvpMode = process.argv.includes('--mvp');
 const ticketMode = process.argv.includes('--tickets');
 const feedbackMode = process.argv.includes('--ticket-feedback');
 const operationsMode = process.argv.includes('--ticket-operations');
@@ -25,7 +27,7 @@ const ragUiMode = process.argv.includes('--rag');
 const dashboardMode = process.argv.includes('--dashboard');
 const usersMode = process.argv.includes('--users');
 const auditMode = process.argv.includes('--audit');
-const suite = operationsMode ? 'TicketOperations' : feedbackMode ? 'TicketFeedback' : auditMode ? 'UI7' : usersMode ? 'UI6' : dashboardMode ? 'UI5' : ragUiMode ? 'UI4' : knowledgeMode ? 'UI3' : ticketMode ? 'UI2' : 'UI1';
+const suite = mvpMode ? 'ProductMVP' : operationsMode ? 'TicketOperations' : feedbackMode ? 'TicketFeedback' : auditMode ? 'UI7' : usersMode ? 'UI6' : dashboardMode ? 'UI5' : ragUiMode ? 'UI4' : knowledgeMode ? 'UI3' : ticketMode ? 'UI2' : 'UI1';
 const artifacts = path.join(root, `node_modules/.cache/${suite.toLowerCase()}-check`, String(Date.now()));
 const browserPath = [...(process.platform === 'win32' ? ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'] : []), chromium.executablePath()].find(fs.existsSync);
 if (!browserPath || !fs.existsSync(path.join(root, 'dist/index.html'))) throw new Error('Build frontend and install a browser before running this check.');
@@ -64,7 +66,8 @@ async function until(test, label, timeout = 12000) {
 let role = 'EMPLOYEE', meStatus = 200, ragMode = 'answer';
 let calls = [], runtimeErrors = 0, unexpectedRequests = 0;
 const quote = 'Kiểm tra Wi-Fi đã bật và chế độ máy bay đã tắt.';
-const user = () => ({ id: 11, name: 'Người dùng kiểm thử', email: 'ui@example.invalid', role });
+const mvpFixture = {name:'Người dùng kiểm thử',profileStatus:200,exports:[],profileBodies:[],searchCalls:[],searchStatus:200,downloadPath:path.join(artifacts,'downloads')};
+const user = () => ({ id: 11, name: mvpFixture.name, email: 'ui@example.invalid', role, status:'ACTIVE' });
 const ticketFixture = createTicketFixture(user);
 const operationsFixture = operationsMode ? createOperationsFixture(user, ticketFixture) : null;
 const knowledgeFixture = createKnowledgeFixture(user);
@@ -105,8 +108,22 @@ try {
       calls.push({ route, method: request.method });
       if (route === '/auth/login') body = { token: 'ui-fixture-session', user: user() };
       else if (route === '/auth/me') {
-        status = meStatus; body = status === 200 ? { user: user() } : { message: 'Phiên kiểm thử không khả dụng.' };
+        status = meStatus;
+        if(mvpMode && request.method==='PATCH'){const input=JSON.parse(request.postData);mvpFixture.profileBodies.push(input);status=mvpFixture.profileStatus;if(status===200)mvpFixture.name=input.name;}
+        body = status === 200 ? { user: user() } : { message: 'Phiên kiểm thử không khả dụng.' };
         if (usersMode && usersFixture.authWait) { usersFixture.authStarts++; await delay(usersFixture.authWait); }
+      }
+      else if(mvpMode && route==='/tickets/export.csv') {
+        mvpFixture.exports.push({query:Object.fromEntries(url.searchParams),role});
+        const csv='\ufeffMã Ticket,Tiêu đề\r\nTKT-000101,Máy in kiểm thử\r\n';
+        const responseHeaders=headers.filter(h=>h.name!=='Content-Type').concat([{name:'Content-Type',value:'text/csv; charset=utf-8'}]);
+        await send('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders,body:Buffer.from(csv).toString('base64')});return;
+      }
+      else if(mvpMode && route==='/knowledge/search') {
+        const query=Object.fromEntries(url.searchParams);mvpFixture.searchCalls.push({query,role});status=mvpFixture.searchStatus;
+        const offset=Number(query.offset), size=query.q==='phân trang'?21:query.q==='không có bài'?0:1;
+        const rows=Array.from({length:size},(_,i)=>({id:200+i,code:`KB-MOCK-${i}`,title:'Hướng dẫn giả lập',status:role==='EMPLOYEE'?'PUBLISHED':query.status||'PUBLISHED',snippet:'Nội dung tìm thấy <img src=x onerror="window.__kbUnsafe=true"> & ký tự đặc biệt.'}));
+        body=status===200?{success:true,articles:rows.slice(offset,offset+20),nextOffset:offset+20<size?offset+20:null}:{success:false,message:'Lỗi tìm kiếm giả lập.'};
       }
       else if (operationsMode && /^\/(tickets|notifications)(?:\/|$)/.test(route || '')) ({ status, body } = await operationsFixture.handle(route, request));
       else if (route === '/notifications' && request.method === 'GET') body = { success:true, notifications:[], unreadCount:0, nextCursor:null };
@@ -117,7 +134,7 @@ try {
         if (reply.networkError) { await send('Fetch.failRequest', { requestId, errorReason: 'ConnectionFailed' }); return; }
         ({ status, body } = reply);
       }
-      else if (dashboardMode && (['/tickets', '/knowledge', '/users'].includes(route) || /^\/tickets\/\d+$/.test(route))) {
+      else if ((dashboardMode || mvpMode) && (['/tickets', '/knowledge', '/users'].includes(route) || /^\/tickets\/\d+$/.test(route))) {
         const reply = await dashboardFixture.handle(route, request);
         if (reply.hold) return;
         ({ status, body } = reply);
@@ -188,7 +205,11 @@ try {
   await send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, mobile: false, deviceScaleFactor: 1 });
   await send('Page.navigate', { url: origin });
-  if (operationsMode) {
+  if (mvpMode) {
+    fs.mkdirSync(mvpFixture.downloadPath,{recursive:true});
+    await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:mvpFixture.downloadPath});
+    await runMvpChecks({assert,check,evaluate,waitFor,until,click,fill,nav,login,send,noOverflow,screenshot,fixture:mvpFixture,tickets:dashboardFixture,setRole:value=>{role=value;},readDownload:()=>fs.existsSync(path.join(mvpFixture.downloadPath,'tickets.csv'))?fs.readFileSync(path.join(mvpFixture.downloadPath,'tickets.csv')):null});
+  } else if (operationsMode) {
     await runOperationsChecks({ assert, check, evaluate, waitFor, until, click, fill, nav, login, send, noOverflow, screenshot, fixture:operationsFixture, setRole:value=>{role=value;} });
   } else if (feedbackMode) {
     await runFeedbackChecks({ assert, check, evaluate, waitFor, until, click, fill, nav, login, send, noOverflow, screenshot, fixture:ticketFixture, setRole:value=>{role=value;} });
@@ -216,7 +237,7 @@ try {
     await check(nextRole + ' navigation, dashboard and admin user screen access', async () => {
       const callsBefore = calls.length;
       await login(); await waitFor('.dashboard');
-      assert.equal(await evaluate("document.querySelectorAll('.sidebar__nav button').length"), role === 'ADMIN' ? 5 : 4);
+      assert.equal(await evaluate("document.querySelectorAll('.sidebar__nav button').length"), role === 'ADMIN' ? 6 : 5);
       assert.equal(calls.slice(callsBefore).some(c => c.route === '/users'), role === 'ADMIN');
       await noOverflow();
       if (role === 'EMPLOYEE') await screenshot('02-overview-desktop');
@@ -249,7 +270,7 @@ try {
     });
     if (role === 'ADMIN') await check('Role downgrade removes admin menu and screen', async () => {
       await nav('Quản lý người dùng'); await waitFor('.user-list'); role = 'EMPLOYEE'; await evaluate("window.dispatchEvent(new Event('focus'))");
-      await until(() => evaluate("document.querySelectorAll('.sidebar__nav button').length===4 && !!document.querySelector('.welcome-card')"), 'Role downgrade not reflected');
+      await until(() => evaluate("document.querySelectorAll('.sidebar__nav button').length===5 && !!document.querySelector('.welcome-card')"), 'Role downgrade not reflected');
     });
     await check(nextRole + ' logout clears session', async () => {
       await click('[aria-label="Đăng xuất"]'); await waitFor('.login-page');

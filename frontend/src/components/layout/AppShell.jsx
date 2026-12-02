@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Icon from '../ui/Icon';
 import { Button } from '../ui';
 import Notifications from './Notifications';
+import '../../styles/profile.css';
 
 export const roleNames = { EMPLOYEE: 'Nhân viên', IT: 'Nhân viên IT', ADMIN: 'Quản trị viên' };
 const navigation = [
@@ -10,6 +11,7 @@ const navigation = [
   { id: 'knowledge', label: 'Kho kiến thức', icon: 'book', description: 'Tìm hướng dẫn và kiến thức CNTT nội bộ.' },
   { id: 'rag', label: 'Trợ lý AI', icon: 'sparkles', description: 'Tra cứu hướng dẫn từ Kho kiến thức của tổ chức.' },
   { id: 'users', label: 'Quản lý người dùng', icon: 'users', description: 'Không gian quản trị tài khoản và phân quyền.', admin: true },
+  { id: 'profile', label: 'Hồ sơ cá nhân', icon: 'users', description: 'Thông tin tài khoản và hoạt động của bạn.' },
 ];
 
 export function Brand() {
@@ -76,7 +78,7 @@ export default function AppShell({ user, token, section, onNavigate, onLogout, o
     <div className="app-workspace" inert={mobile && open}>
       <header className="app-header">
         <div className="app-header__path"><Button variant="icon" className="mobile-menu" ref={menuButton} aria-label="Mở menu" aria-controls="app-sidebar" aria-expanded={open} onClick={() => setOpen(true)}><Icon name="menu" /></Button><span className="breadcrumb-parent">Không gian làm việc<span className="breadcrumb-divider">/</span></span><span>{current.label}</span></div>
-        <div className="header-account">{['IT','ADMIN'].includes(user.role)&&<Notifications key={`${user.id}:${user.role}`} token={token} user={user} onUnauthorized={onUnauthorized} onOpenTicket={onOpenTicket}/>}<span className="account-role">{roleNames[user.role] || user.role}</span><span className="avatar avatar--light" title={user.name}>{initials}</span></div>
+        <div className="header-account">{['IT','ADMIN'].includes(user.role)&&<Notifications key={`${user.id}:${user.role}`} token={token} user={user} onUnauthorized={onUnauthorized} onOpenTicket={onOpenTicket}/>}<span className="account-role">{roleNames[user.role] || user.role}</span><details className="account-dropdown" onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary').focus();}}}><summary aria-label="Tài khoản cá nhân" title={user.name}><span className="avatar avatar--light">{initials}</span></summary><div className="account-dropdown-panel"><strong>{user.name}</strong><Button variant="secondary" onClick={e=>{e.currentTarget.closest('details').open=false;navigate('profile');}}>Mở hồ sơ cá nhân</Button><Button variant="secondary" onClick={onLogout}>Đăng xuất tài khoản</Button></div></details></div>
       </header>
       <main id="main-content" ref={main} tabIndex={-1} className="app-content">
         <div className="page-heading"><div><p className="eyebrow">Cổng hỗ trợ CNTT</p><h1>{current.label}</h1><p>{current.description}</p></div><span className="workspace-label"><Icon name="shield" size={17} /> Không gian nội bộ</span></div>

@@ -29,5 +29,12 @@ async function start(database) {
   return server;
 }
 module.exports = { validate, start };
-if (require.main === module) start(process.argv.length === 4 && process.argv[2] === '--database' ? process.argv[3] : null)
-  .catch(() => { console.error('TEST_SERVER_START_FAILED'); process.exitCode = 1; });
+if (require.main === module) {
+  const verify = process.argv.length === 4 && process.argv[2] === '--verify-mvp';
+  const task = verify ? Promise.resolve().then(() => {
+    const database=validate(process.argv[3]);
+    db.ensure(process.env.DB_NAME===database && process.env.DB_USER && process.env.DB_PASSWORD,'EXPLICIT_TEST_CREDENTIALS_REQUIRED');
+    return require('../tests/product-mvp-mysql.cjs').run(database);
+  }) : start(process.argv.length === 4 && process.argv[2] === '--database' ? process.argv[3] : null);
+  task.catch(() => { console.error(verify?'MVP_MYSQL_FAILED':'TEST_SERVER_START_FAILED'); process.exitCode = 1; });
+}

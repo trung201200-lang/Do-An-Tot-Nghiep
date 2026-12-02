@@ -4,5 +4,6 @@ const authenticate = require('../middleware/authMiddleware');
 
 router.post('/login', login);
 router.get('/me', authenticate, me);
+router.patch('/me', authenticate, require('../controllers/authController').updateMe);
 
 module.exports = router;

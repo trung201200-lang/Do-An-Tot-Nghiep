@@ -119,3 +119,13 @@
 .ticket-history summary:focus-visible,.ticket-solutions summary:focus-visible {outline:3px solid var(--primary);outline-offset:3px;}
 .ticket-solutions li {margin-bottom:16px;}.ticket-solutions details {border-bottom:1px solid var(--border);padding-bottom:12px;}
 @media(max-width:600px){.ticket-progress ol {grid-template-columns:1fr;gap:4px;}.ticket-progress li{flex-direction:row;align-items:center;padding:9px 12px;}.ticket-next-step{padding:16px;}.ticket-quick-filters .ui-button {font-size:12px;}}
+.ticket-view-switch {display:flex;gap:8px;margin-bottom:16px;}
+.ticket-board {display:grid;grid-template-columns:repeat(5,minmax(215px,1fr));gap:14px;overflow-x:auto;padding:4px 4px 18px;max-width:100%;}
+.kanban-column {background:var(--canvas);border:1px solid var(--border);border-radius:12px;padding:12px;min-width:0;}
+.kanban-column > h3 {display:flex;justify-content:space-between;align-items:center;font-size:14px;gap:8px;}
+.kanban-column ul {list-style:none;padding:0;margin:12px 0;display:grid;gap:12px;}
+.kanban-card {background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;box-shadow:var(--shadow-sm);overflow-wrap:anywhere;}
+.kanban-card h4 {font-size:14px;margin:10px 0;}
+.kanban-card p {font-size:12px;color:var(--text-muted);}
+.kanban-card .ui-badge {margin:3px 3px 3px 0;}
+@media(max-width:600px){.ticket-board {grid-template-columns:repeat(5,minmax(230px,1fr));}.ticket-view-switch .ui-button{flex:1;}}

@@ -4,6 +4,7 @@
     "private": true,
     "scripts": {
         "test:unit": "node tools/run-unit-tests.cjs",
+        "test:product-mvp": "node --test tests/product-mvp.cjs",
         "test:ci:prepare": "node tools/prepare-ci-database.cjs",
         "start": "node server.js",
         "dev": "nodemon server.js",

@@ -63,4 +63,9 @@ async function updateAccess(id, field, value) {
 async function updateStatus(id, status) { return updateAccess(id, 'status', status); }
 async function updateRole(id, role) { return updateAccess(id, 'role', role); }
 
-module.exports = { findByEmail, findById, listUsers, createUser, updateStatus, updateRole };
+async function updateName(id, name) {
+  await pool.execute('UPDATE users SET name = ? WHERE id = ? AND status = ?', [name, id, 'ACTIVE']);
+  return findById(id);
+}
+
+module.exports = { findByEmail, findById, listUsers, createUser, updateStatus, updateRole, updateName };

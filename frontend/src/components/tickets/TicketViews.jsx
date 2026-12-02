@@ -12,13 +12,15 @@ const Status = ({ value, employee }) => <Badge tone={`status-${value}`}>{(employ
 const Priority = ({ value }) => <Badge tone={`priority-${value}`}>{priorities[value] || value}</Badge>;
 
 export function TicketList({ tickets, user, employee, busy, filters, onFilter, onOpen }) {
+  const [view, setView] = useState('list');
   const query = filters.search.trim().toLocaleLowerCase('vi');
-  const filtered = tickets.filter(ticket => matchesQuick(ticket, filters.quick, user) && (!query || `${ticket.code} ${ticket.title}`.toLocaleLowerCase('vi').includes(query)) && (!filters.status || ticket.status === filters.status) && (!filters.priority || ticket.priority === filters.priority));
+  const filtered = tickets.filter(ticket => matchesQuick(ticket, filters.quick, user) && (!filters.assignee || String(ticket.assigned_to) === filters.assignee) && (!filters.openOnly || ticket.status !== 'CLOSED') && (!query || `${ticket.code} ${ticket.title}`.toLocaleLowerCase('vi').includes(query)) && (!filters.status || ticket.status === filters.status) && (!filters.priority || ticket.priority === filters.priority));
   if(!employee)filtered.sort(compareWorkTickets);
-  const activeFilters = Boolean(filters.search || filters.status || filters.priority || (filters.quick && filters.quick !== "all"));
+  const activeFilters = Boolean(filters.assignee || filters.openOnly || filters.search || filters.status || filters.priority || (filters.quick && filters.quick !== "all"));
   const clear = () => onFilter({ search: '', status: '', priority: '', quick: 'all' });
   const open = ticket => <Button variant="secondary" className="link-button" data-open-ticket={ticket.id} disabled={busy} onClick={() => onOpen(ticket.id)} aria-label={`Xem yêu cầu ${ticket.code}`}>{ticket.code}</Button>;
   return <>
+    <div className="ticket-view-switch" role="group" aria-label="Chế độ hiển thị"><Button variant={view==='list'?'primary':'secondary'} aria-pressed={view==='list'} onClick={()=>setView('list')}>Danh sách</Button><Button variant={view==='board'?'primary':'secondary'} aria-pressed={view==='board'} onClick={()=>setView('board')}>Kanban</Button></div>
     <div className="ticket-quick-filters" role="group" aria-label="Lọc nhanh yêu cầu">{quickFilters(user).map(([key,label])=><Button key={key} variant={(filters.quick||'all')===key?'primary':'secondary'} aria-pressed={(filters.quick||'all')===key} onClick={()=>onFilter({...filters,quick:key})}>{label}<span className="quick-count">{tickets.filter(t=>matchesQuick(t,key,user)).length}</span></Button>)}</div>
     <div className="ticket-filters" role="search" aria-label="Tìm và lọc yêu cầu">
       <div className="ticket-search"><label htmlFor="ticket-search">Tìm kiếm yêu cầu</label><input id="ticket-search" type="search" placeholder="Nhập mã hoặc tiêu đề…" value={filters.search} onChange={e => onFilter({ ...filters, search: e.target.value })} /></div>
@@ -28,7 +30,7 @@ export function TicketList({ tickets, user, employee, busy, filters, onFilter, o
     </div>
     <p className="ticket-result-count" role="status" aria-live="polite">Hiển thị <strong>{filtered.length}</strong> / {tickets.length} yêu cầu</p>
     {!tickets.length ? <EmptyState icon="ticket" title="Chưa có yêu cầu hỗ trợ" description={employee ? 'Khi cần bộ phận IT hỗ trợ, hãy chọn “Tạo yêu cầu” ở phía trên.' : 'Các yêu cầu hỗ trợ sẽ xuất hiện tại đây khi nhân viên gửi sự cố.'} /> : !filtered.length ?
-      <EmptyState icon="ticket" title="Không tìm thấy yêu cầu phù hợp" description="Thử một mã, tiêu đề khác hoặc xóa bộ lọc."><Button variant="secondary" onClick={clear}>Xóa bộ lọc</Button></EmptyState> : <>
+      <EmptyState icon="ticket" title="Không tìm thấy yêu cầu phù hợp" description="Thử một mã, tiêu đề khác hoặc xóa bộ lọc."><Button variant="secondary" onClick={clear}>Xóa bộ lọc</Button></EmptyState> : view === 'board' ? <div className="ticket-board" role="region" aria-label="Kanban Ticket" tabIndex={0}>{Object.entries({...statuses,RESOLVED:'Chờ xác nhận'}).map(([status,label])=><section className="kanban-column" key={status} data-kanban-status={status}><h3>{label} <Badge>{filtered.filter(t=>t.status===status).length}</Badge></h3><ul>{filtered.filter(t=>t.status===status).map(ticket=><li key={ticket.id} className="kanban-card">{open(ticket)}<h4>{ticket.title}</h4><Priority value={ticket.priority}/>{needsRework(ticket)&&<Badge tone="priority-HIGH">Cần xử lý lại</Badge>}<p>{ticket.assignee_name||'Chưa phân công'}</p><p className="ticket-date">{date(ticket.created_at)}</p></li>)}</ul>{!filtered.some(t=>t.status===status)&&<p className="ticket-muted">Không có yêu cầu</p>}</section>)}</div> : <>
         <div className="table-scroll ticket-table" role="region" aria-label="Bảng yêu cầu hỗ trợ, có thể cuộn ngang" tabIndex={0}><table>
           <caption>Danh sách yêu cầu hỗ trợ</caption>
           <thead><tr><th scope="col">Mã yêu cầu</th><th scope="col">Tiêu đề</th>{!employee && <th scope="col">Người tạo</th>}<th scope="col">Mức ưu tiên</th><th scope="col">Trạng thái</th>{!employee && <th scope="col">Người phụ trách</th>}<th scope="col">Ngày tạo</th></tr></thead>

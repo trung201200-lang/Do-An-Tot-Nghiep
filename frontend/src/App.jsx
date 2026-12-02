@@ -8,6 +8,7 @@ import { Alert, Button, EmptyState, LoadingState } from './components/ui';
 import LoginPage from './pages/LoginPage';
 import OverviewPage from './pages/OverviewPage';
 import UserManagement from './pages/UserManagement';
+import ProfilePage from './pages/ProfilePage';
 
 const TOKEN_KEY = 'it_support_token';
 
@@ -127,8 +128,9 @@ export default function App() {
   const visibleSection = section === 'users' && user.role !== 'ADMIN' ? 'overview' : section;
   return <AppShell user={user} token={token} section={visibleSection} onNavigate={navigate} onLogout={() => logout()} onUnauthorized={logout} onOpenTicket={id=>{setTicketQuestion('');setTicketOpen({id,nonce:crypto.randomUUID()});setSection('tickets');}}>
     {error && <Alert>{error}</Alert>}
-    {visibleSection === 'overview' ? <OverviewPage key={`${user.id}:${user.role}`} token={token} user={user} onUnauthorized={logout} onNavigate={navigate} onOpenTicket={id => openDashboardTicket({id})} onCreateTicket={() => openDashboardTicket({create:true})} onFilterTickets={quick => openDashboardTicket({quick})} />
-      : visibleSection === 'tickets' ? <Tickets key={`${user.id}:${user.role}:${ticketOpen?.nonce||''}`} token={token} user={user} onUnauthorized={logout} initialTicketId={ticketOpen?.id} initialCreate={ticketOpen?.create} initialQuick={ticketOpen?.quick} initialQuestion={user.role === 'EMPLOYEE' ? ticketQuestion : ''} />
+    {visibleSection === 'overview' ? <OverviewPage key={`${user.id}:${user.role}`} token={token} user={user} onUnauthorized={logout} onNavigate={navigate} onOpenTicket={id => openDashboardTicket({id})} onCreateTicket={() => openDashboardTicket({create:true})} onFilterTickets={filter => openDashboardTicket(typeof filter === 'string' ? {quick:filter} : {filters:filter})} />
+      : visibleSection === 'tickets' ? <Tickets key={`${user.id}:${user.role}:${ticketOpen?.nonce||''}`} token={token} user={user} onUnauthorized={logout} initialTicketId={ticketOpen?.id} initialCreate={ticketOpen?.create} initialQuick={ticketOpen?.quick} initialFilters={ticketOpen?.filters} initialQuestion={user.role === 'EMPLOYEE' ? ticketQuestion : ''} />
+        : visibleSection === 'profile' ? <ProfilePage key={`${user.id}:${user.role}`} token={token} user={user} onUnauthorized={logout} onLogout={()=>logout()} onChanged={account=>{accessRevision.current+=1;setUser(account);}} />
         : visibleSection === 'knowledge' ? <KnowledgeBase key={`${user.id}:${user.role}`} token={token} user={user} onUnauthorized={logout} />
           : visibleSection === 'rag' ? <RagAssistant key={`${user.id}:${user.role}`} token={token} user={user} onUnauthorized={logout} onCreateTicket={question => { if (user.role === 'EMPLOYEE') { setTicketQuestion(question); setSection('tickets'); } }} />
             : visibleSection === 'users' && user.role === 'ADMIN' ? <UserManagement key={`${user.id}:${user.role}`} token={token} user={user} onUnauthorized={logout} onAccessDenied={refreshAccess} onSelfChanged={applySelfChange} /> : null}

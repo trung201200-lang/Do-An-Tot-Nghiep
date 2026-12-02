@@ -5,6 +5,7 @@ import { Alert, Badge, Button, EmptyState, LoadingState } from '../components/ui
 import useDashboardSource from '../components/dashboard/useDashboardSource';
 import { accountRoles, accountStatuses, counts, knowledgeStatuses, readAccounts, readKnowledge, readTickets, recentTickets, ticketStatuses, timestamp, workQueue, adminQueue } from '../components/dashboard/dashboardData';
 import '../styles/dashboard.css';
+import { StatusDonut, PriorityBars } from '../components/dashboard/TicketCharts';
 
 function Source({ name, title, resource, children }) {
   return <section className="dashboard-panel" data-source={name} data-source-status={resource.status} aria-label={title}>
@@ -49,7 +50,7 @@ function TicketOverview({ rows, user, onNavigate, onOpenTicket, onFilterTickets 
   return <>
     <div className="dashboard-metrics">{metrics.map(([key, label, value, detail, icon]) => <button type="button" className="dashboard-metric" data-metric={key} key={key} onClick={() => onFilterTickets(key === "total" ? "all" : key === "assigned" ? "mine" : key === "in-progress" ? "progress" : key === "new" ? (it ? "available" : "unassigned") : key)}><span className="dashboard-metric-icon"><Icon name={icon} /></span><span className="dashboard-metric-label">{label}</span><strong className="dashboard-metric-value">{value}</strong><p>{detail}</p><span className="metric-action">Xem yêu cầu →</span></button>)}</div>
     {!rows.length ? <EmptyState icon="ticket" title="Chưa có Ticket" description={employee ? 'Các yêu cầu của bạn sẽ xuất hiện tại đây sau khi được tạo.' : 'Chưa có Ticket trong danh sách được phép xem.'} /> : <div className="dashboard-ticket-grid">
-      <section className="dashboard-statuses"><h3>Phân bố trạng thái</h3><p>{employee ? 'Ticket của bạn' : 'Toàn bộ Ticket được phép xem'}</p><Distribution rows={rows} labels={ticketStatuses} label="Số Ticket theo từng trạng thái" /></section>
+      <section className="dashboard-statuses"><h3>Phân bố trạng thái</h3><p>{employee ? 'Ticket của bạn' : 'Toàn bộ Ticket được phép xem'}</p><div className="dashboard-chart-pair"><StatusDonut rows={rows} onFilter={onFilterTickets} /><section><h3>Mức ưu tiên</h3>{rows.every(t=>['LOW','MEDIUM','HIGH'].includes(t.priority)) ? <PriorityBars rows={rows} onFilter={onFilterTickets} /> : <p>Chưa đủ dữ liệu mức ưu tiên.</p>}</section></div></section>
       <section className="dashboard-recent"><div className="dashboard-subheading"><h3>{it ? 'Việc cần xử lý' : employee ? 'Ticket gần đây' : 'Yêu cầu cần chú ý'}</h3><Badge>{shown.length}{it ? ` / ${queue.length}` : ' yêu cầu'}</Badge></div>
         <p className="dashboard-explanation">{it ? 'Ticket mới có thể tiếp nhận và Ticket tôi phụ trách. Yêu cầu cần xử lý lại được xếp trước; tối đa 6 yêu cầu.' : employee ? 'Tối đa 5 yêu cầu mới nhất theo ngày tạo.' : 'Yêu cầu chưa đóng; ưu tiên xử lý lại, sau đó theo ngày tạo. Tối đa 5 yêu cầu.'}</p>
         {missingDates > 0 && <p className="dashboard-explanation">{missingDates} Ticket thiếu ngày tạo hợp lệ không nằm trong danh sách gần đây; vẫn được tính trong thống kê.</p>}
@@ -62,9 +63,8 @@ function TicketOverview({ rows, user, onNavigate, onOpenTicket, onFilterTickets 
       </section>
     </div>}
     {user.role === 'ADMIN' && rows.length > 0 && <div className="dashboard-admin-insights">
-      <section><h3>Mức ưu tiên</h3>{rows.every(t=>['LOW','MEDIUM','HIGH'].includes(t.priority)) ? <Distribution rows={rows} labels={{HIGH:'Cao',MEDIUM:'Trung bình',LOW:'Thấp'}} field="priority" label="Phân bố mức ưu tiên" /> : <p>Chưa đủ dữ liệu mức ưu tiên để thống kê.</p>}</section>
       <section><h3>Công việc đã phân công</h3><p className="dashboard-explanation">Yêu cầu chưa đóng theo người phụ trách trong danh sách đã tải; không phải chỉ số hiệu suất.</p>
-      {[...new Set(rows.filter(t=>t.assigned_to!==null&&t.status!=='CLOSED').map(t=>t.assigned_to))].map(id=>{const tasks=rows.filter(t=>t.assigned_to===id&&t.status!=='CLOSED');return <div className="dashboard-workload" key={id}><span>{tasks[0].assignee_name||'Chưa có tên trong dữ liệu'}</span><strong>{tasks.length} yêu cầu</strong></div>;})}
+      {[...new Set(rows.filter(t=>t.assigned_to!==null&&t.status!=='CLOSED').map(t=>t.assigned_to))].map(id=>{const tasks=rows.filter(t=>t.assigned_to===id&&t.status!=='CLOSED');return <button type="button" className="dashboard-workload" key={id} onClick={()=>onFilterTickets({assignee:String(id),openOnly:true})}><span>{tasks[0].assignee_name||'Chưa có tên trong dữ liệu'}</span><strong>{tasks.length} yêu cầu</strong><span className="workload-track" aria-hidden="true"><span style={{width:`${tasks.length / Math.max(1, rows.filter(t=>t.status!=='CLOSED').length)*100}%`}} /></span></button>;})}
       {!rows.some(t=>t.assigned_to!==null&&t.status!=='CLOSED')&&<p>Chưa có công việc đang mở được phân công.</p>}</section>
     </div>}
     <div className="dashboard-panel-footer"><Button variant="secondary" onClick={() => onNavigate('tickets')}>Mở danh sách Ticket<Icon name="arrow" size={17} /></Button></div>

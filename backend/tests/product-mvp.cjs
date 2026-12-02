@@ -21,6 +21,16 @@ stub('../src/config/db',{execute:async(sql,params)=>{
 }});
 const {exportQuery,csvCell,toCsv}=require('../src/controllers/ticketExportController');
 const {searchQuery,snippet}=require('../src/controllers/knowledgeSearchController');
+test('Schema comparison ignores only the advancing table counter, not structural changes',()=>{
+  const {structuralDDL}=require('./product-mvp-mysql.cjs');
+  const empty='CREATE TABLE t (id int NOT NULL AUTO_INCREMENT, PRIMARY KEY (id)) ENGINE=InnoDB';
+  const populated=empty+' AUTO_INCREMENT=2';
+  assert.equal(structuralDDL(empty),structuralDDL(populated));
+  assert.equal(structuralDDL(populated),structuralDDL(empty+' AUTO_INCREMENT=900'));
+  for(const changed of [populated.replace('id int','id bigint'),populated.replace(' NOT NULL',''),populated.replace(' AUTO_INCREMENT,',','),populated.replace('PRIMARY KEY (id)','UNIQUE KEY (id)')]) {
+    assert.notEqual(structuralDDL(empty),structuralDDL(changed));
+  }
+});
 const app=express();app.use(express.json());app.use('/api/auth',require('../src/routes/authRoutes'));app.use('/api/tickets',require('../src/routes/ticketRoutes'));app.use('/api/knowledge',require('../src/routes/knowledgeArticleRoutes'));app.use(require('../src/middleware/errorMiddleware'));
 let server,base;
 before(async()=>{server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));base=`http://127.0.0.1:${server.address().port}`;});

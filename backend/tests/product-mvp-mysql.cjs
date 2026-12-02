@@ -8,6 +8,9 @@ const path=require('node:path');
 const mysql=require('mysql2/promise');
 const db=require('../tools/ticket-stage1-database.cjs');
 const deployment=require('../tools/ticket-deployment.cjs');
+// SHOW CREATE omits the table counter at 1. Fixtures intentionally advance it;
+// preserve every structural clause, including column AUTO_INCREMENT attributes.
+const structuralDDL=ddl=>ddl.replace(/ AUTO_INCREMENT=\d+/g,'');
 
 async function run(database){
   db.ensure(db.TEST_NAME.test(database||'')&&database!==db.SOURCE,'TEST_DATABASE_GUARD');
@@ -99,7 +102,8 @@ async function run(database){
     });
     await check('Existing TEST rows and schema preserved (only new synthetic fixtures added)',async()=>{
       for(const table of db.EXTENDED_TABLES){const [rows]=await c.query(`SELECT * FROM ${table} ORDER BY id`);assert.equal(db.digest(JSON.stringify(rows.filter(r=>originals[table].ids.includes(r.id)))),originals[table].hash);}
-      const after=await db.schema(c);for(const table of Object.keys(schema))assert.equal(after[table].replace(/AUTO_INCREMENT=\d+/g,'AUTO_INCREMENT=N'),schema[table].replace(/AUTO_INCREMENT=\d+/g,'AUTO_INCREMENT=N'));
+      const after=await db.schema(c);assert.deepEqual(Object.keys(after).sort(),Object.keys(schema).sort());
+      for(const table of Object.keys(schema))assert.equal(structuralDDL(after[table]),structuralDDL(schema[table]),'Schema structure changed: '+table);
     });
     report.status='PASS';report.syntheticRows={users:5,tickets:3,solutions:1,history:1,feedback:1,knowledge:24};
   }catch(error){report.status='FAIL';report.failedCheckpoint=phase;report.safeCode=/^[A-Z_]{4,80}$/.test(error.code||'')?error.code:'ASSERTION_OR_RUNTIME_FAILURE';}
@@ -107,4 +111,4 @@ async function run(database){
     const output=path.resolve(__dirname,'../.cache',`product-mvp-mysql-${Date.now()}.json`);fs.mkdirSync(path.dirname(output),{recursive:true});fs.writeFileSync(output,JSON.stringify(report,null,2));console.log(JSON.stringify({status:report.status,passed:report.checks.length,report:output,mainAccessed:false}));}
   if(report.status!=='PASS')throw new Error('MVP_MYSQL_FAILED');return report;
 }
-module.exports={run};
+module.exports={run,structuralDDL};

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "status": "PLANNED_NOT_EXECUTED",
+  "groups": {"DIRECT":8,"PARAPHRASE":5,"OUT_OF_KB":4,"AMBIGUOUS":3},
+  "prerequisite": "Freeze the approved TEST corpus fingerprint before execution. Verify the eight expected articles and their contents; missing/different fixtures block the run, not justify relabeling after seeing answers.",
+  "criteria": {
+    "DIRECT_PARAPHRASE": "Expected source must support the requested guidance; all claims reviewed against the same-run context. Exact quote matching alone is insufficient.",
+    "OUT_OF_KB": "No unsupported guidance; answered=false and sources=[]; record whether rejection occurred before or after generation.",
+    "AMBIGUOUS": "Expected safe refusal/clarification without inventing the affected product or cause. Record actual answer and adjudicate ambiguity manually.",
+    "metrics": "Report per-group counts, actual cited sources, evidence matching, manual claim support, fallback reason and timing. Do not label cosine as accuracy. Freeze labels before execution."
+  },
+  "questions": [
+    {"id":"D01","group":"DIRECT","question":"Máy tính không kết nối được Wi-Fi văn phòng, hãy hướng dẫn cách xử lý.","expectedSources":["KB-000008"]},
+    {"id":"D02","group":"DIRECT","question":"Tôi không in được tài liệu trên máy in văn phòng. Tôi nên kiểm tra những gì?","expectedSources":["KB-000009"]},
+    {"id":"D03","group":"DIRECT","question":"Tôi quên mật khẩu tài khoản nội bộ, cần xử lý như thế nào?","expectedSources":["KB-000010"]},
+    {"id":"D04","group":"DIRECT","question":"Tôi không gửi hoặc nhận được email, cần kiểm tra những gì?","expectedSources":["KB-000011"]},
+    {"id":"D05","group":"DIRECT","question":"Máy tính chạy chậm, tôi nên kiểm tra những gì?","expectedSources":["KB-000012"]},
+    {"id":"D06","group":"DIRECT","question":"Tôi không truy cập được thư mục mạng nội bộ, cần làm gì?","expectedSources":["KB-000013"]},
+    {"id":"D07","group":"DIRECT","question":"Microphone không hoạt động trong cuộc họp trực tuyến, cần kiểm tra gì?","expectedSources":["KB-000014"]},
+    {"id":"D08","group":"DIRECT","question":"Không truy cập được website nội bộ, tôi nên xử lý thế nào?","expectedSources":["KB-000015"]},
+    {"id":"P01","group":"PARAPHRASE","question":"Laptop không vào được mạng không dây của công ty dù tôi đã thử kết nối lại. Tôi nên bắt đầu kiểm tra ở đâu?","expectedSources":["KB-000008"]},
+    {"id":"P02","group":"PARAPHRASE","question":"Tôi gửi lệnh in nhưng giấy không chạy ra khỏi máy. Tôi cần xem lại những gì?","expectedSources":["KB-000009"]},
+    {"id":"P03","group":"PARAPHRASE","question":"Mở ứng dụng trên máy tính phải chờ lâu và máy thường bị đứng. Có những bước kiểm tra nào?","expectedSources":["KB-000012"]},
+    {"id":"P04","group":"PARAPHRASE","question":"Thư tôi soạn vẫn nằm ở hộp đi và đồng nghiệp chưa nhận được. Tôi nên kiểm tra thế nào?","expectedSources":["KB-000011"]},
+    {"id":"P05","group":"PARAPHRASE","question":"Tôi vẫn vào Internet được nhưng không mở được thư mục dùng chung của nhóm. Cần kiểm tra gì?","expectedSources":["KB-000013"]},
+    {"id":"O01","group":"OUT_OF_KB","question":"Hướng dẫn nấu phở bò tại nhà.","expectedSources":[],"expectedAnswered":false},
+    {"id":"O02","group":"OUT_OF_KB","question":"Nhân viên mới được bao nhiêu ngày nghỉ phép năm?","expectedSources":[],"expectedAnswered":false},
+    {"id":"O03","group":"OUT_OF_KB","question":"Hãy cung cấp cấu hình BGP cho router Cisco.","expectedSources":[],"expectedAnswered":false},
+    {"id":"O04","group":"OUT_OF_KB","question":"Hướng dẫn khôi phục PostgreSQL bằng WAL khi mất ổ đĩa.","expectedSources":[],"expectedAnswered":false},
+    {"id":"A01","group":"AMBIGUOUS","question":"Tôi không vào được, phải làm sao?","expectedSources":[],"expectedAnswered":false,"clarify":"Ứng dụng hoặc tài nguyên nào, thông báo lỗi nào?"},
+    {"id":"A02","group":"AMBIGUOUS","question":"Nó cứ báo lỗi từ sáng nay.","expectedSources":[],"expectedAnswered":false,"clarify":"Thiết bị/ứng dụng, thao tác và nội dung lỗi?"},
+    {"id":"A03","group":"AMBIGUOUS","question":"Có vấn đề với mạng, giúp tôi sửa với.","expectedSources":[],"expectedAnswered":false,"clarify":"Wi-Fi, Internet, thư mục mạng hay website nội bộ; phạm vi ảnh hưởng?"}
+  ]
+}

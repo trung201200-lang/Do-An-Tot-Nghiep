@@ -14,7 +14,7 @@ const stages = new Set([
 const names = new Set(['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError',
   'URIError', 'EvalError', 'AggregateError', 'AbortError', 'TimeoutError', 'RagError']);
 const validationReasons = new Set(['MISSING_EVIDENCE', 'ANSWER_CONTAINS_KB_CODE',
-  'EVIDENCE_NOT_STRING', 'EVIDENCE_TOO_SHORT', 'EVIDENCE_NOT_IN_CONTEXT']);
+  'EVIDENCE_NOT_STRING', 'EVIDENCE_TOO_SHORT', 'EVIDENCE_NOT_IN_CONTEXT', 'ANSWER_NOT_EXTRACTIVE']);
 // Exact allowlist, not a regex: arbitrary SDK codes/names can contain user data.
 const codes = new Set([
   'INVALID_BODY', 'INVALID_QUESTION', 'QUESTION_TOO_LONG', 'RAG_BUSY', 'SENSITIVE_DATA',

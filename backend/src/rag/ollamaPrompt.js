@@ -6,7 +6,7 @@ Return one short JSON object with answered, answer, evidence. No other fields.
 answered means "the source supports this answer", NOT "the user's problem is already fixed".
 If the user asks how to troubleshoot and the relevant article provides troubleshooting steps, set answered=true and give those steps. Do not require a confirmed diagnosis. Topic similarity alone is insufficient.
 If the requested facts or details are missing, or the question is too ambiguous to select applicable guidance, set answered=false, explain what is missing briefly, and use evidence=[]. Never invent details.
-For answered=true: answer in at most 3 short sentences, only from the relevant article. Preserve conditions and uncertainty; do not claim a confirmed cause or successful repair. Do not mix unrelated articles or add commands/settings/policies.
+For answered=true: copy up to 3 complete sentences or complete numbered steps EXACTLY from the relevant article's content into answer. Choose useful troubleshooting instructions. Keep every word, condition, negation, number and punctuation. You may omit list numbering. Do not paraphrase, shorten sentences, add an introduction/heading, or add a diagnosis. Only use articles also quoted in evidence. If you cannot select applicable complete sentences, set answered=false. Do not mix unrelated articles or add commands/settings/policies.
 evidence: copy 1 to 3 short, contiguous passages EXACTLY from the article's content supporting your answer (20–500 characters each). Preserve spelling, accents and punctuation. Do not paraphrase, combine separate fragments or quote titles. Do not include KB codes or sources in answer.
 Keep the JSON concise. A nonempty answer is not evidence of support.`;
 

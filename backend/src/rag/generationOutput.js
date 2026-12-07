@@ -6,6 +6,23 @@ function invalidEvidence(validationReason) {
   const error=new RagError('GENERATION_INVALID_EVIDENCE',502,'Không xác minh được căn cứ của phản hồi.');
   error.validationReason=validationReason;return error;
 }
+// Extractive coverage, not semantic entailment. Require complete source sentences
+// from evidence-backed articles; never strip negation, numbers or conditions.
+const sentenceSegmenter = new Intl.Segmenter('vi', { granularity: 'sentence' });
+function answerUnits(text) {
+  const plain = normalizeText(text).split('\n')
+    .map(line => line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim())
+    .join(' ').replace(/\s+/gu, ' ').trim();
+  return [...sentenceSegmenter.segment(plain)].map(s => s.segment.trim()).filter(Boolean);
+}
+function verifyAnswer(answer, context, selected) {
+  const supported = new Set(context.filter(source => selected.has(source.articleId))
+    .flatMap(source => answerUnits(source.text)));
+  const units = answerUnits(answer);
+  if (!units.length || units.some(unit => !supported.has(unit))) {
+    throw invalidEvidence('ANSWER_NOT_EXTRACTIVE');
+  }
+}
 function normalizeOutput(raw,context) {
   ensureNoSecrets(raw);
   let output;
@@ -28,6 +45,7 @@ function normalizeOutput(raw,context) {
     matches.forEach(source=>selected.add(source.articleId));evidence.push({quote:excerpt,codes:matches.map(source=>source.code)});
   }
   // Code/title/score chỉ lấy từ context Retrieval đã xác minh, không nhận từ model.
+  verifyAnswer(output.answer,context,selected);
   const sources=context.filter(source=>selected.has(source.articleId)).map(({code,title,score})=>({code,title,score}));
   const response={answered:true,answer:output.answer.trim(),sources};ensureNoSecrets(response);
   return {response,evidence,reason:'GENERATED'};

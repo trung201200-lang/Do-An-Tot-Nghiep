@@ -1,0 +1,20 @@
+{
+  "scope": "SYNTHETIC_TEST_ONLY",
+  "code": "KB-EVIDENCE-LONG",
+  "title": "TEST — Xử lý hàng đợi máy quét chứng từ LAB-HELIOS-72",
+  "question": "Máy quét chứng từ LAB-HELIOS-72 báo L72-QUEUE. Tôi cần làm gì với ứng dụng đang mở và gửi mã ca nào cho IT?",
+  "paragraphs": [
+    "Phạm vi: đây là quy trình giả lập dùng riêng cho môi trường minh chứng TEST của thiết bị LAB-HELIOS-72. Thiết bị, mã lỗi và mã ca trong bài không đại diện cho sản phẩm hoặc chính sách doanh nghiệp thật. Quy trình hỗ trợ nhân viên thu thập thông tin khi hàng đợi quét chứng từ không tiến triển, không kết luận linh kiện đã hỏng hoặc sự cố đã được khắc phục.",
+    "Khi thiết bị LAB-HELIOS-72 hiển thị L72-QUEUE, trước hết lưu công việc đang làm và dừng gửi thêm lệnh quét. Không bấm liên tục nút bắt đầu vì việc đó có thể làm khó phân biệt tác vụ cũ với tác vụ mới. Ghi lại số lượng tác vụ đang chờ và thời điểm quan sát; không chụp nội dung chứng từ có thông tin cá nhân để gửi kèm báo cáo.",
+    "Kiểm tra nguồn điện của máy quét và quan sát đèn báo. Nếu thấy dây nguồn bị hỏng, mùi khét hoặc tiếng động bất thường, dừng sử dụng và báo IT. Không tháo vỏ máy, không thay nguồn điện bằng thiết bị khác chưa được xác nhận tương thích. Nếu thiết bị hoạt động bình thường, tiếp tục các bước quan sát kết nối và hàng đợi.",
+    "Kiểm tra cáp USB đang cắm chắc ở hai đầu và không bị gập hoặc đứt. Chỉ kiểm tra bên ngoài, không tự cập nhật driver hay thay đổi cấu hình hệ thống. Nếu máy quét được chia sẻ qua mạng, ghi lại tên thiết bị hiển thị trong ứng dụng và báo IT xác minh kết nối. Không cung cấp mật khẩu mạng, tài khoản cá nhân hoặc mã xác thực vào Ticket.",
+    "Quan sát khay giấy và vùng dẫn giấy theo chỉ dẫn an toàn trên thiết bị. Giấy ẩm, cong hoặc ghim kim loại có thể ảnh hưởng thao tác nạp giấy nhưng không đủ để kết luận nguyên nhân của L72-QUEUE. Không kéo giấy mạnh hoặc sử dụng vật sắc. Nếu có cảnh báo kẹt giấy, dừng thao tác và làm theo hướng dẫn an toàn của thiết bị hoặc liên hệ IT.",
+    "Trong ứng dụng quét, kiểm tra đã chọn đúng tên LAB-HELIOS-72. Ghi nhận tác vụ đang chạy, tác vụ bị tạm dừng và thông báo lỗi bằng văn bản. Không xóa hàng đợi có tác vụ của người khác. Nếu không xác định được chủ tác vụ, giữ nguyên hàng đợi để IT kiểm tra thay vì tự thao tác với dữ liệu chưa được phép.",
+    "Chỉ khi hàng đợi không còn tác vụ cần bảo toàn và IT cho phép, dùng một tờ giấy thử không có thông tin nhạy cảm để kiểm tra. Ghi kết quả có hoặc không xuất hiện tệp đầu ra, không tự ghi nhận thành công nếu chưa mở được tệp thử. Một lượt quét thành công không chứng minh mọi loại chứng từ đều được xử lý chính xác.",
+    "Nếu ứng dụng báo mất kết nối, ghi chính xác thông báo và giữ lại thời điểm xuất hiện. Phân biệt việc ứng dụng không phản hồi với việc thiết bị không nhận giấy. Nếu nhiều nhân viên cùng gặp lỗi, nêu phạm vi ảnh hưởng; nếu chỉ một máy trạm gặp lỗi, ghi nhận phạm vi đó. Không tự suy đoán đây là lỗi mạng toàn công ty.",
+    "Khi gửi yêu cầu hỗ trợ, cung cấp tên thiết bị LAB-HELIOS-72, mã lỗi L72-QUEUE, thời điểm quan sát, số tác vụ đang chờ và các bước đã kiểm tra. Chỉ mô tả kết quả quan sát, không khẳng định phần cứng hỏng nếu chưa có kết luận kỹ thuật. Không gửi ảnh chứng từ, thông tin đăng nhập hoặc dữ liệu thật của khách hàng.",
+    "Sau khi IT cung cấp giải pháp, nhân viên thực hiện theo hướng dẫn được giao và kiểm tra bằng dữ liệu thử được phép. Nếu vẫn còn lỗi, phản hồi bằng kết quả quan sát mới thay vì xác nhận đã hoàn tất. Các thao tác giải quyết Ticket và xác nhận của nhân viên thuộc quy trình Ticket, bài KB này không tự tạo hoặc đóng yêu cầu hỗ trợ."
+  ],
+  "version1": "Quy định TEST phiên bản A: với lỗi L72-QUEUE, giữ nguyên ứng dụng đang mở, không tự khởi động lại ứng dụng. Gửi mã ca HELIOS-A cho bộ phận IT cùng thông tin hàng đợi đã ghi nhận.",
+  "version2": "Quy định TEST phiên bản B thay thế phiên bản A: với lỗi L72-QUEUE, sau khi lưu công việc và xác nhận không còn tác vụ cần bảo toàn, khởi động lại ứng dụng đúng một lần. Gửi mã ca HELIOS-B cho bộ phận IT; không tiếp tục dùng mã ca cũ."
+}

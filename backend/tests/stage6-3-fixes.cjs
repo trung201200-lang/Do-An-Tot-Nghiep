@@ -15,6 +15,17 @@ async function check(name, work) {
   try { const value = await work(); t.status = 'PASS'; if (value) t.observed = value; }
   catch (e) { t.status = 'FAIL'; t.errorType = e.name; process.exitCode = 1; }
 }
+// Câu nguyên văn trong bài KB có evidence của từng câu hỏi lịch sử. Cố ý chọn câu KHÔNG
+// đứng ngay sau tiêu đề mục: xem hạn chế đã biết "tiêu đề dính bước 1" trong rag-answer-grounding.cjs.
+const EXTRACTIVE_ANSWERS = {
+  B01: 'Di chuyển đến vị trí có tín hiệu tốt hơn.',
+  C03: 'Không tự đoán tên miền hay dùng liên kết lạ để đăng nhập.',
+  A03: 'Ghi tên ứng dụng, thời điểm và thông báo lỗi; không đính kèm bí mật đăng nhập.',
+  C01: 'Ghi thông báo lỗi, thời điểm và việc các thư mục khác có truy cập được hay không.',
+};
+function assertNotExtractive(work) {
+  assert.throws(work, e => e.code === 'GENERATION_INVALID_EVIDENCE' && e.validationReason === 'ANSWER_NOT_EXTRACTIVE');
+}
 function replay(q) {
   return q.trace.rawGeneration || JSON.stringify({ answered: q.response.answered, answer: q.response.answer, evidence: q.trace.evidence.map(e => e.quote) });
 }
@@ -69,18 +80,20 @@ async function runLogic() {
     assert.ok(prompt.systemInstruction.includes('có thể'));
     assert.equal(JSON.parse(prompt.contents[0].parts[0].text).QUESTION, q.question);
     // Fixture mô phỏng phản hồi tuân thủ instruction, không phải kết quả model thật.
-    const answer = id === 'B01'
-      ? 'Chưa đủ căn cứ kết luận nguyên nhân. Bạn có thể kiểm tra Wi-Fi đã bật và chế độ máy bay đã tắt.'
-      : 'Bạn đang đăng nhập trang nào và gặp thông báo lỗi gì? Nếu đây là website nội bộ, hãy xác nhận địa chỉ từ nguồn đáng tin cậy.';
+    // Từ khi bật ANSWER_NOT_EXTRACTIVE, answer phải là câu nguyên văn từ bài có evidence.
+    const answer = EXTRACTIVE_ANSWERS[id];
     const r = normalizeOutput(JSON.stringify({ answered: true, answer, evidence: [q.trace.evidence[0].quote] }), q.trace.context);
     assert.equal(r.response.answer, answer); assert.ok(r.response.sources.length);
-    const old = normalizeOutput(replay(q), q.trace.context);
-    assert.equal(old.response.answer, q.response.answer);
-    return { historicalOutputStillAccepted: true, limitation: 'Prompt mitigation; chưa chứng minh hành vi Gemini thật hay semantic validator.' };
+    // Output Gemini lịch sử là câu diễn đạt lại: nay phải bị từ chối, không còn được chấp nhận.
+    assertNotExtractive(() => normalizeOutput(replay(q), q.trace.context));
+    return { historicalOutputRejected: 'ANSWER_NOT_EXTRACTIVE', limitation: 'Prompt mitigation; chưa chứng minh hành vi Gemini thật hay semantic validator.' };
   });
   for (const id of ['A03','C01']) await check('P2-02 phát lại evidence dài ' + id, () => {
-    const q = historical.find(x => x.id === id), r = normalizeOutput(replay(q), q.trace.context);
-    const full = JSON.parse(replay(q));
+    const q = historical.find(x => x.id === id);
+    assertNotExtractive(() => normalizeOutput(replay(q), q.trace.context));
+    // Giữ nguyên evidence dài lịch sử; chỉ thay answer bằng câu nguyên văn để kiểm tra truncate/sources.
+    const full = { ...JSON.parse(replay(q)), answer: EXTRACTIVE_ANSWERS[id] };
+    const r = normalizeOutput(JSON.stringify(full), q.trace.context);
     assert.equal(r.response.answer, full.answer);
     assert.ok(r.evidence.every(x=>x.quote.length<=500 && q.trace.context.some(c=>c.text.includes(x.quote))));
     const codes = q.trace.context.filter(c=>full.evidence.some(e=>c.text.includes(e))).map(c=>c.code);
@@ -89,16 +102,16 @@ async function runLogic() {
   });
   const quote='Hướng dẫn kiểm tra trong Kho kiến thức. '.repeat(30);
   const context=[{articleId:1,code:'KB-TEST',title:'Test',score:0.9,text:quote}];
-  const raw=evidence=>JSON.stringify({answered:true,answer:'Hướng dẫn kiểm tra.',evidence});
+  const raw=(evidence,answer='Hướng dẫn kiểm tra trong Kho kiến thức.')=>JSON.stringify({answered:true,answer,evidence});
   await check('P2-02 suffix bịa sau 500 vẫn bị chặn trước truncate',()=>assert.throws(()=>normalizeOutput(raw([quote+'NỘI DUNG BỊA']),context),e=>e.code==='GENERATION_INVALID_EVIDENCE'));
   await check('P2-02 nguồn sai, quote rỗng/ngắn, schema sai bị chặn',()=>{for(const e of [['Không thuộc nội dung bài viết được chọn.'],[' '],['ngắn'],[42],[],Array(9).fill(quote)])assert.throws(()=>normalizeOutput(raw(e),context));});
   await check('P2-02 excerpt không cắt đôi surrogate pair',()=>{
-    const text='😀'.repeat(300); const r=normalizeOutput(raw([text]),[{...context[0],text}]);
+    const text='😀'.repeat(300); const r=normalizeOutput(raw([text],text),[{...context[0],text}]);
     assert.ok(r.evidence[0].quote.length<=500);assert.ok(!/[\uD800-\uDBFF]$/.test(r.evidence[0].quote));
   });
   await check('P2-02 chuẩn hóa CRLF/NFC trước containment',()=>{
     const text='Kiểm tra kết nối và tài khoản.\nKhông chia sẻ mật khẩu.';
-    assert.equal(normalizeOutput(raw([text.normalize('NFD').replace('\n','\r\n')]),[{...context[0],text}]).response.answered,true);
+    assert.equal(normalizeOutput(raw([text.normalize('NFD').replace('\n','\r\n')],'Không chia sẻ mật khẩu.'),[{...context[0],text}]).response.answered,true);
   });
   await check('P2-02 fallback giữ nguyên contract',()=>assert.equal(normalizeOutput(JSON.stringify({answered:false,answer:'Thiếu thông tin',evidence:[]}),context).response.answered,false));
   for(const [method,value] of [['updateRole','EMPLOYEE'],['updateRole','IT'],['updateStatus','INACTIVE']])await check('P2-04 chặn ADMIN cuối '+method+'/'+value,async()=>{

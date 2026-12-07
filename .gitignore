@@ -18,3 +18,7 @@ frontend/.cache/
 # Internal acceptance report and local account maintenance are not public release files.
 /docs/final-testing-report.md
 /backend/tools/demo-password-maintenance.cjs
+
+# Thesis evidence bundles stay local.
+/thesis-evidence/
+*.zip

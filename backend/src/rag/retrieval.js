@@ -3,6 +3,7 @@ const { DIMENSION, MAX_TOKENS } = require('./config');
 const { DEFAULT_K, DEFAULT_THRESHOLD } = require('./retrievalConfig');
 const { normalizeText } = require('./text');
 const { validateVector } = require('./embedding');
+const { observe } = require('./observation');
 
 function queryText(question) {
   const normalized = normalizeText(question);
@@ -63,7 +64,7 @@ function aggregateArticles(rankedChunks) {
   }
   return [...best.values()].sort(compare).map((chunk, index) => ({ ...chunk, rank: index + 1 }));
 }
-async function retrieve({ question, vectors, embedder, k = DEFAULT_K, threshold = DEFAULT_THRESHOLD }) {
+async function retrieve({ question, vectors, embedder, k = DEFAULT_K, threshold = DEFAULT_THRESHOLD, observer }) {
   const started = performance.now();
   validateK(k); validateThreshold(threshold);
   const input = queryText(question);
@@ -79,6 +80,8 @@ async function retrieve({ question, vectors, embedder, k = DEFAULT_K, threshold 
   const topChunks = chunks.slice(0, k), topArticles = articles.slice(0, k);
   const accepted = topChunks.length ? accepts(topChunks[0].similarity, threshold) : false;
   const searchMs = performance.now() - searchStart;
+  observe(observer, 'retrieval', { input, queryVector, tokenCount, chunks, articles,
+    k, threshold, accepted, queryEmbeddingMs, searchMs });
   return { normalizedQuestion: input.slice('query: '.length), queryTokenCount: tokenCount,
     topChunks, topArticles, threshold, accepted,
     queryValidation: { dimension: queryVector.length, finite: true, l2: true },
